@@ -8,6 +8,8 @@ public class Manager : MonoBehaviour {
     [SerializeField] private GameObject dropZonesParent;
 
     [SerializeField] private bool useROS = true;
+    [SerializeField] private bool enableAutomaticPackageSorting = false;
+
 
     [Header("Drone")]
     [SerializeField] private Transform drone;
@@ -35,7 +37,9 @@ public class Manager : MonoBehaviour {
     }
 
     private void Start() {
-        if (useROS) StartCoroutine(SortPackages());
+        if (useROS && enableAutomaticPackageSorting) {
+            StartCoroutine(SortPackages());
+        }
     }
 
     private IEnumerator SortPackages() {
