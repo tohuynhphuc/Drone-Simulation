@@ -71,6 +71,11 @@ public class WarehouseMapGenerator : MonoBehaviour
                     QueryTriggerInteraction.Ignore
                 );
 
+                if (occupied)
+                {
+                    Debug.Log($"Obstacle detected at grid ({x}, {z}), world {cellCenter}");
+                }
+
                 occupiedGrid[x, z] = occupied;
             }
         }
