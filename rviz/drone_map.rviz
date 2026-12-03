@@ -92,16 +92,16 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 192.70138549804688
+      Distance: 89.49132537841797
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: 16.15632438659668
-        Y: -2.775003671646118
-        Z: -23.018774032592773
+        X: 20.181812286376953
+        Y: -10.153280258178711
+        Z: -17.550546646118164
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
