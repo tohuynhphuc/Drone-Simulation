@@ -3,110 +3,470 @@
 import math
 import rospy
 
-from geometry_msgs.msg import Twist, Point, PoseStamped
+from geometry_msgs.msg import Point, PoseStamped, Twist
+from std_msgs.msg import Bool
 from tf.transformations import euler_from_quaternion
 
-STOP_HORIZONTAL = 0.25
-STOP_VERTICAL = 0.04
-SLOW_DISTANCE = 2.0
 
-MAX_HORIZONTAL_SPEED = 1.0
-MAX_VERTICAL_SPEED = 0.6
+# ================================================================
+# POSITION TOLERANCES
+# ================================================================
+
+STOP_HORIZONTAL = 0.12
+STOP_VERTICAL = 0.08
+
+
+# ================================================================
+# SPEED
+# ================================================================
+
+SLOW_DISTANCE = 1.25
+
+MAX_HORIZONTAL_SPEED = 0.8
+MAX_VERTICAL_SPEED = 0.45
+MAX_YAW_COMMAND = 0.7
+
+
+# ================================================================
+# GAINS
+# ================================================================
 
 YAW_GAIN = 0.8
 VERTICAL_GAIN = 0.8
 
+YAW_TOLERANCE = math.radians(5.0)
 
-class GoToPoint:
+
+class MoveToPoint:
     def __init__(self):
+
         self.goal = None
+        self.pose = None
 
-        self.x = 0.0
-        self.y = 0.0
-        self.z = 0.0
-        self.yaw = 0.0
+        self.last_arrived_goal = None
+        self.last_arrived_time = rospy.Time(0)
 
-        self.cmd_pub = rospy.Publisher("/drone/cmd_vel", Twist, queue_size=10)
 
-        rospy.Subscriber("/drone/goal", Point, self.goal_callback)
-        rospy.Subscriber("/drone/pose", PoseStamped, self.pose_callback)
+        self.cmd_pub = rospy.Publisher(
+            "/drone/cmd_vel",
+            Twist,
+            queue_size=1
+        )
 
-    def goal_callback(self, msg):
-        self.goal = msg
+
+        self.arrived_pub = rospy.Publisher(
+            "/drone/arrived",
+            Bool,
+            queue_size=1,
+            latch=True
+        )
+
+
+        rospy.Subscriber(
+            "/drone/goal",
+            Point,
+            self.goal_callback,
+            queue_size=1
+        )
+
+
+        rospy.Subscriber(
+            "/drone/pose",
+            PoseStamped,
+            self.pose_callback,
+            queue_size=1
+        )
+
+
+        rospy.Timer(
+            rospy.Duration(0.05),
+            self.update
+        )
+
+
+        self.arrived_pub.publish(
+            Bool(data=False)
+        )
+
+
+        rospy.loginfo(
+            "Hard-turn move_to_point controller started."
+        )
+
+
+    # ============================================================
+    # CALLBACKS
+    # ============================================================
 
     def pose_callback(self, msg):
-        self.x = msg.pose.position.x
-        self.y = msg.pose.position.y
-        self.z = msg.pose.position.z
+        self.pose = msg
 
-        q = msg.pose.orientation
-        quaternion = (q.x, q.y, q.z, q.w)
-        _, _, self.yaw = euler_from_quaternion(quaternion)
 
-        self.update_controller()
+    def goal_callback(self, msg):
 
-    def update_controller(self):
+        new_goal = (
+            msg.x,
+            msg.y,
+            msg.z
+        )
+
+
+        # Ignore repeated persistent goal.
+        if self.goal is not None:
+
+            if self.goal_distance(
+                self.goal,
+                new_goal
+            ) < 0.01:
+
+                return
+
+
+        # Avoid immediately rearming the exact same goal
+        # after arrival.
+        if self.last_arrived_goal is not None:
+
+            since_arrival = (
+                rospy.Time.now()
+                - self.last_arrived_time
+            ).to_sec()
+
+
+            if (
+                since_arrival < 0.5
+                and
+                self.goal_distance(
+                    self.last_arrived_goal,
+                    new_goal
+                ) < 0.01
+            ):
+                return
+
+
+        self.goal = new_goal
+
+
+        self.arrived_pub.publish(
+            Bool(data=False)
+        )
+
+
+        rospy.loginfo(
+            "New goal: x=%.2f y=%.2f z=%.2f",
+            self.goal[0],
+            self.goal[1],
+            self.goal[2]
+        )
+
+
+    # ============================================================
+    # MAIN CONTROLLER
+    # ============================================================
+
+    def update(self, _event):
+
         if self.goal is None:
+
+            self.publish_stop()
+
             return
 
-        dx = self.goal.x - self.x
-        dy = self.goal.y - self.y
-        dz = self.goal.z - self.z
 
-        horizontal_distance = math.sqrt(dx * dx + dy * dy)
+        if self.pose is None:
 
-        if horizontal_distance > 0.01:
-            desired_yaw = math.atan2(dy, dx)
-            yaw_error = desired_yaw - self.yaw
-            yaw_error = math.atan2(math.sin(yaw_error), math.cos(yaw_error))
-        else:
-            yaw_error = 0.0
+            self.publish_stop()
+
+            return
+
+
+        current = self.pose.pose.position
+
+
+        goal_x = self.goal[0]
+        goal_y = self.goal[1]
+        goal_z = self.goal[2]
+
+
+        dx = goal_x - current.x
+        dy = goal_y - current.y
+        dz = goal_z - current.z
+
+
+        horizontal_distance = math.hypot(
+            dx,
+            dy
+        )
+
+
+        vertical_distance = abs(
+            dz
+        )
+
 
         cmd = Twist()
 
-        # Goal reached
-        if horizontal_distance < STOP_HORIZONTAL and abs(dz) < STOP_VERTICAL:
-            cmd.linear.x = 0.0
-            cmd.linear.z = 0.0
-            cmd.angular.z = 0.0
 
-        # Rotate toward the target first
-        elif abs(yaw_error) > math.radians(5):
-            cmd.linear.x = 0.0
-            cmd.linear.z = 0.0
-            cmd.angular.z = YAW_GAIN * yaw_error
+        # ========================================================
+        # ARRIVED
+        # ========================================================
 
-        # Fly toward the target
-        else:
-            cmd.angular.z = 0.0
+        if (
+            horizontal_distance <= STOP_HORIZONTAL
+            and
+            vertical_distance <= STOP_VERTICAL
+        ):
 
-            # Horizontal speed
-            if horizontal_distance < STOP_HORIZONTAL:
-                horizontal_speed = 0.0
-            elif horizontal_distance < SLOW_DISTANCE:
-                horizontal_speed = (horizontal_distance - STOP_HORIZONTAL) / (
-                    SLOW_DISTANCE - STOP_HORIZONTAL
-                )
-                horizontal_speed *= MAX_HORIZONTAL_SPEED
-            else:
-                horizontal_speed = MAX_HORIZONTAL_SPEED
+            self.publish_stop()
 
-            # Vertical speed
-            vertical_speed = VERTICAL_GAIN * dz
-            vertical_speed = max(
-                -MAX_VERTICAL_SPEED, min(MAX_VERTICAL_SPEED, vertical_speed)
+
+            self.arrived_pub.publish(
+                Bool(data=True)
             )
 
-            if abs(dz) < STOP_VERTICAL:
-                vertical_speed = 0.0
 
-            cmd.linear.x = horizontal_speed
-            cmd.linear.z = vertical_speed
+            rospy.loginfo(
+                "ARRIVED "
+                "(horizontal=%.3f vertical=%.3f)",
+                horizontal_distance,
+                vertical_distance
+            )
 
-        self.cmd_pub.publish(cmd)
+
+            self.last_arrived_goal = (
+                goal_x,
+                goal_y,
+                goal_z
+            )
+
+
+            self.last_arrived_time = (
+                rospy.Time.now()
+            )
+
+
+            self.goal = None
+
+            return
+
+
+        # ========================================================
+        # VERTICAL-ONLY MOVEMENT
+        #
+        # Important for pickup / rise.
+        # ========================================================
+
+        if horizontal_distance <= STOP_HORIZONTAL:
+
+            cmd.linear.x = 0.0
+            cmd.linear.y = 0.0
+
+            cmd.angular.z = 0.0
+
+
+            cmd.linear.z = self.clamp(
+                VERTICAL_GAIN * dz,
+                -MAX_VERTICAL_SPEED,
+                MAX_VERTICAL_SPEED
+            )
+
+
+            self.cmd_pub.publish(
+                cmd
+            )
+
+
+            rospy.loginfo_throttle(
+                1.0,
+                "Vertical-only move: "
+                "current_z=%.2f target_z=%.2f",
+                current.z,
+                goal_z
+            )
+
+
+            return
+
+
+        # ========================================================
+        # CALCULATE HEADING
+        # ========================================================
+
+        desired_yaw = math.atan2(
+            dy,
+            dx
+        )
+
+
+        current_yaw = self.get_current_yaw()
+
+
+        yaw_error = self.normalize_angle(
+            desired_yaw
+            - current_yaw
+        )
+
+
+        # ========================================================
+        # HARD TURN FIRST
+        # ========================================================
+
+        if abs(yaw_error) > YAW_TOLERANCE:
+
+            cmd.linear.x = 0.0
+            cmd.linear.y = 0.0
+            cmd.linear.z = 0.0
+
+
+            cmd.angular.z = self.clamp(
+                YAW_GAIN * yaw_error,
+                -MAX_YAW_COMMAND,
+                MAX_YAW_COMMAND
+            )
+
+
+            self.cmd_pub.publish(
+                cmd
+            )
+
+
+            return
+
+
+        # ========================================================
+        # MOVE FORWARD AFTER ALIGNMENT
+        # ========================================================
+
+        speed_scale = min(
+            1.0,
+            horizontal_distance
+            / SLOW_DISTANCE
+        )
+
+
+        cmd.linear.x = (
+            MAX_HORIZONTAL_SPEED
+            * speed_scale
+        )
+
+
+        cmd.linear.y = 0.0
+        cmd.angular.z = 0.0
+
+
+        # ========================================================
+        # ALTITUDE WHILE MOVING
+        # ========================================================
+
+        if vertical_distance > STOP_VERTICAL:
+
+            cmd.linear.z = self.clamp(
+                VERTICAL_GAIN * dz,
+                -MAX_VERTICAL_SPEED,
+                MAX_VERTICAL_SPEED
+            )
+
+        else:
+
+            cmd.linear.z = 0.0
+
+
+        self.cmd_pub.publish(
+            cmd
+        )
+
+
+    # ============================================================
+    # STOP
+    # ============================================================
+
+    def publish_stop(self):
+
+        cmd = Twist()
+
+        cmd.linear.x = 0.0
+        cmd.linear.y = 0.0
+        cmd.linear.z = 0.0
+
+        cmd.angular.x = 0.0
+        cmd.angular.y = 0.0
+        cmd.angular.z = 0.0
+
+
+        self.cmd_pub.publish(
+            cmd
+        )
+
+
+    # ============================================================
+    # HELPERS
+    # ============================================================
+
+    def get_current_yaw(self):
+
+        orientation = (
+            self.pose.pose.orientation
+        )
+
+
+        quaternion = [
+            orientation.x,
+            orientation.y,
+            orientation.z,
+            orientation.w
+        ]
+
+
+        _, _, yaw = euler_from_quaternion(
+            quaternion
+        )
+
+
+        return yaw
+
+
+    @staticmethod
+    def normalize_angle(angle):
+
+        return math.atan2(
+            math.sin(angle),
+            math.cos(angle)
+        )
+
+
+    @staticmethod
+    def clamp(
+        value,
+        minimum,
+        maximum
+    ):
+
+        return max(
+            minimum,
+            min(
+                maximum,
+                value
+            )
+        )
+
+
+    @staticmethod
+    def goal_distance(a, b):
+
+        return math.sqrt(
+            (a[0] - b[0]) ** 2
+            +
+            (a[1] - b[1]) ** 2
+            +
+            (a[2] - b[2]) ** 2
+        )
 
 
 if __name__ == "__main__":
-    rospy.init_node("go_to_point")
-    controller = GoToPoint()
+
+    rospy.init_node(
+        "move_to_point"
+    )
+
+    MoveToPoint()
+
     rospy.spin()
