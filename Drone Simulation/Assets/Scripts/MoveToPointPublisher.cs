@@ -11,7 +11,6 @@ public class MoveToPointPublisher : MonoBehaviour
 
     [Header("Objects")]
     [SerializeField] public Transform drone;
-    [SerializeField] private Transform target;
 
     [Header("Publishing")]
     [SerializeField] private float posePublishRate = 20f;
@@ -105,25 +104,6 @@ public class MoveToPointPublisher : MonoBehaviour
         }
 
 
-        // Old Transform-based target system.
-        if (target != null)
-        {
-            Vector3 goalPosition =
-                target.position
-                + Vector3.up
-                * Manager.Instance.pickupHoverHeight;
-
-            PublishGoal(
-                goalPosition
-            );
-
-            nextGoalPublishTime =
-                Time.time + 1f / goalPublishRate;
-
-            return;
-        }
-
-
         // New persistent fixed-position system.
         if (hasFixedGoal)
         {
@@ -192,20 +172,6 @@ public class MoveToPointPublisher : MonoBehaviour
 
 
     // ============================================================
-    // OLD TRANSFORM TARGET
-    // ============================================================
-
-    public void SetTarget(
-        Transform newTarget)
-    {
-        hasFixedGoal = false;
-
-        target =
-            newTarget;
-    }
-
-
-    // ============================================================
     // NEW PERSISTENT FIXED GOAL
     //
     // This goal keeps publishing at goalPublishRate until
@@ -215,8 +181,6 @@ public class MoveToPointPublisher : MonoBehaviour
     public void SetFixedGoal(
         Vector3 position)
     {
-        target = null;
-
         fixedGoal =
             position;
 
@@ -237,8 +201,6 @@ public class MoveToPointPublisher : MonoBehaviour
 
     public void ClearTarget()
     {
-        target = null;
-
         hasFixedGoal =
             false;
     }

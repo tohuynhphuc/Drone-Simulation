@@ -29,8 +29,7 @@ public class AStarPathVisualizer : MonoBehaviour
         ConfigureLineRenderer();
 
 
-        ros =
-            ROSConnection.GetOrCreateInstance();
+        ros = ROSConnection.GetOrCreateInstance();
 
 
         ros.Subscribe<PathMsg>(

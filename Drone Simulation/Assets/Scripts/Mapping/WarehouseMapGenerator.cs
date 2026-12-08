@@ -403,12 +403,7 @@ public class WarehouseMapGenerator : MonoBehaviour
                         0f,
                         0.6f
                     )
-                    : new Color(
-                        0f,
-                        1f,
-                        0f,
-                        0.12f
-                    );
+                    : new Color(0f, 1f, 0f, 0.12f);
 
 
                 Gizmos.DrawCube(

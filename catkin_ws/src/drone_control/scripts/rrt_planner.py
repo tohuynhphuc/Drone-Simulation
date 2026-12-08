@@ -65,10 +65,7 @@ class RRTNode:
             latch=True,
         )
 
-        rospy.Timer(
-            rospy.Duration(0.1),
-            self.follow_path,
-        )
+        rospy.Timer(rospy.Duration(0.1), self.follow_path)
 
         rospy.loginfo("ROS RRT planner started.")
 
@@ -170,11 +167,9 @@ class RRTNode:
 
             new_index = len(nodes) - 1
 
-            if (
-                self.distance(new_point, goal)
-                <= self.goal_threshold
-                and self.segment_is_free(new_point, goal)
-            ):
+            if self.distance(
+                new_point, goal
+            ) <= self.goal_threshold and self.segment_is_free(new_point, goal):
                 nodes.append(
                     {
                         "x": goal[0],
@@ -252,19 +247,9 @@ class RRTNode:
     def world_to_grid(self, x, y):
         info = self.map_msg.info
 
-        grid_x = int(
-            math.floor(
-                (x - info.origin.position.x)
-                / info.resolution
-            )
-        )
+        grid_x = int(math.floor((x - info.origin.position.x) / info.resolution))
 
-        grid_y = int(
-            math.floor(
-                (y - info.origin.position.y)
-                / info.resolution
-            )
-        )
+        grid_y = int(math.floor((y - info.origin.position.y) / info.resolution))
 
         return grid_x, grid_y
 
@@ -380,10 +365,7 @@ class RRTNode:
             self.pose_msg.pose.position.y,
         )
 
-        if (
-            self.distance(current_position, waypoint)
-            <= self.waypoint_threshold
-        ):
+        if self.distance(current_position, waypoint) <= self.waypoint_threshold:
             rospy.loginfo(
                 "Reached waypoint %d/%d",
                 self.current_waypoint_index + 1,

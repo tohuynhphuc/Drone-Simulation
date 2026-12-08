@@ -3,31 +3,38 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
-public class Pickupable : MonoBehaviour {
+public class Pickupable : MonoBehaviour
+{
 
     [SerializeField] public PackageType packageType;
 
     [SerializeField] private MeshRenderer meshRenderer;
 
-    private void Start() {
+    private void Start()
+    {
         SetColor();
     }
 
-    public void SetPackagingType(PackageType newPackageType) {
+    public void SetPackagingType(PackageType newPackageType)
+    {
         packageType = newPackageType;
         SetColor();
     }
 
-    public PackageType GetPackageType() {
+    public PackageType GetPackageType()
+    {
         return packageType;
     }
 
-    private void SetColor() {
+    private void SetColor()
+    {
         meshRenderer.material.color = GetColorFromPackageType(packageType);
     }
 
-    private Color GetColorFromPackageType(PackageType type) {
-        switch (type) {
+    private Color GetColorFromPackageType(PackageType type)
+    {
+        switch (type)
+        {
             case PackageType.RED:
                 return Color.red;
             case PackageType.GREEN:
