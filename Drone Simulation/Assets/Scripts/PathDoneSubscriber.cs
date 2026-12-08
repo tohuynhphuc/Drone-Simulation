@@ -2,26 +2,18 @@ using RosMessageTypes.Std;
 using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 
-
 public class PathDoneSubscriber : MonoBehaviour
 {
-    [SerializeField]
-    private string topicName = "/drone/path_done";
+    [SerializeField] private string topicName = "/drone/path_done";
 
     public bool PathDone { get; private set; }
 
-
     private void Start()
     {
-        ROSConnection ros =
-            ROSConnection.GetOrCreateInstance();
+        ROSConnection ros = ROSConnection.GetOrCreateInstance();
 
-        ros.Subscribe<BoolMsg>(
-            topicName,
-            ReceivePathStatus
-        );
+        ros.Subscribe<BoolMsg>(topicName, ReceivePathStatus);
     }
-
 
     private void ReceivePathStatus(BoolMsg msg)
     {
@@ -29,12 +21,9 @@ public class PathDoneSubscriber : MonoBehaviour
 
         if (PathDone)
         {
-            Debug.Log(
-                "ROS: A* destination reached."
-            );
+            Debug.Log("ROS: A* destination reached.");
         }
     }
-
 
     public void ResetPathDone()
     {

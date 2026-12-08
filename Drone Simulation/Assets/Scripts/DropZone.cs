@@ -7,7 +7,6 @@ public class DropZone : MonoBehaviour {
     [SerializeField] public PackageType packageType;
     [SerializeField] private MeshRenderer meshRenderer;
 
-
     private void Start() {
         SetColor();
     }
@@ -38,16 +37,11 @@ public class DropZone : MonoBehaviour {
 
     private Color GetColorFromPackageType(PackageType type) {
         switch (type) {
-            case PackageType.RED:
-                return Color.red;
-            case PackageType.GREEN:
-                return Color.green;
-            case PackageType.BLUE:
-                return Color.blue;
-            case PackageType.PINK:
-                return new Color(1, 0, 0.9f);
-            case PackageType.YELLOW:
-                return Color.yellow;
+            case PackageType.RED: return Color.red;
+            case PackageType.GREEN: return Color.green;
+            case PackageType.BLUE: return Color.blue;
+            case PackageType.PINK: return new Color(1, 0, 0.9f);
+            case PackageType.YELLOW: return Color.yellow;
         }
         return Color.cyan;
     }
@@ -55,5 +49,4 @@ public class DropZone : MonoBehaviour {
     public PackageType GetPackageType() {
         return packageType;
     }
-
 }

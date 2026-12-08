@@ -18,12 +18,10 @@ public class PackageSpawner : MonoBehaviour
         PackageType.RED,
     };
 
-
     private void Start()
     {
         StartCoroutine(SpawnPackages());
     }
-
 
     private IEnumerator SpawnPackages()
     {
@@ -31,38 +29,21 @@ public class PackageSpawner : MonoBehaviour
 
         for (int i = 0; i < numberOfSpawns; i++)
         {
-            GameObject package =
-                Instantiate(packagePrefab.gameObject);
+            GameObject package = Instantiate(packagePrefab.gameObject);
 
             package.transform.SetParent(transform);
 
+            Vector3 randomOffset = new Vector3((Random.value * 2f - 1f) * halfWidth,
+                    (Random.value * 2f - 1f) * halfHeight, (Random.value * 2f - 1f) * halfLength);
 
-            Vector3 randomOffset =
-                new Vector3(
-                    (Random.value * 2f - 1f) * halfWidth,
-                    (Random.value * 2f - 1f) * halfHeight,
-                    (Random.value * 2f - 1f) * halfLength
-                );
-
-
-            package.transform.position =
-                originalPosition + randomOffset;
-
+            package.transform.position = originalPosition + randomOffset;
 
             // Select only RED, GREEN, or YELLOW.
-            PackageType randomType =
-                allowedPackageTypes[
-                    Random.Range(
-                        0,
-                        allowedPackageTypes.Length
-                    )
-                ];
-
+            PackageType randomType = allowedPackageTypes[Random.Range(0, allowedPackageTypes.Length)];
 
             package
                 .GetComponent<Pickupable>()
                 .SetPackagingType(randomType);
-
 
             yield return new WaitForSeconds(0.2f);
         }

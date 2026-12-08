@@ -29,9 +29,7 @@ class PathFollower:
 
         self.goal_pub = rospy.Publisher("/drone/goal", Point, queue_size=1)
 
-        self.path_done_pub = rospy.Publisher(
-            "/drone/path_done", Bool, queue_size=1, latch=True
-        )
+        self.path_done_pub = rospy.Publisher("/drone/path_done", Bool, queue_size=1, latch=True)
 
         rospy.Subscriber("/drone/astar_path", Path, self.path_callback, queue_size=1)
 
@@ -113,24 +111,16 @@ class PathFollower:
         is_final = self.current_waypoint == len(self.path) - 1
 
         if is_final:
-
             # Final waypoint needs tighter accuracy.
-            if (
-                distance <= self.final_threshold
-                and altitude_error <= self.altitude_threshold
-            ):
+            if (distance <= self.final_threshold and altitude_error <= self.altitude_threshold):
                 rospy.loginfo("Final A* waypoint reached.")
 
                 self.finish_path()
                 return
 
         else:
-
             if distance <= self.waypoint_threshold:
-
-                rospy.loginfo(
-                    "Reached waypoint %d/%d", self.current_waypoint, len(self.path) - 1
-                )
+                rospy.loginfo("Reached waypoint %d/%d", self.current_waypoint, len(self.path) - 1)
 
                 self.current_waypoint += 1
 

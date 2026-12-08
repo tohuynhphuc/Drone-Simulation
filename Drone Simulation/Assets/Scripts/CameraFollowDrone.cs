@@ -15,5 +15,4 @@ public class CameraFollowDrone : MonoBehaviour {
         transform.position = targetPosition;
         transform.rotation = targetRotation;
     }
-
 }

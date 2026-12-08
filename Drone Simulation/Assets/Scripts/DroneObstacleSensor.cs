@@ -31,10 +31,7 @@ public class DroneObstacleSensor : MonoBehaviour
 
         publishTimer = 0f;
 
-        Debug.Log(
-            $"DroneObstacleSensor started. " +
-            $"Publishing {rayCount} rays to {scanTopic}"
-        );
+        Debug.Log($"DroneObstacleSensor started. " + $"Publishing {rayCount} rays to {scanTopic}");
     }
 
     private void Update()
@@ -68,52 +65,32 @@ public class DroneObstacleSensor : MonoBehaviour
         {
             float angle = -scanAngle * 0.5f + i * rayAngleStep;
 
-            Vector3 direction =
-                Quaternion.AngleAxis(angle, transform.up) * transform.forward;
+            Vector3 direction = Quaternion.AngleAxis(angle, transform.up) * transform.forward;
 
             if (i == 0 || i == rayCount / 2 || i == rayCount - 1)
             {
-                Debug.Log(
-                    $"Ray {i}: angle={angle}, direction={direction}"
-                );
+                Debug.Log($"Ray {i}: angle={angle}, direction={direction}");
             }
 
             Ray ray = new Ray(transform.position, direction);
 
-            if (Physics.Raycast(
-                    ray,
-                    out RaycastHit hit,
-                    rangeMax,
-                    obstacleMask,
-                    QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(ray, out RaycastHit hit, rangeMax, obstacleMask, QueryTriggerInteraction.Ignore))
             {
                 float distance = hit.distance;
 
-                distance = Mathf.Clamp(
-                    distance,
-                    rangeMin,
-                    rangeMax
-                );
+                distance = Mathf.Clamp(distance, rangeMin, rangeMax);
 
                 scan.ranges[i] = distance;
                 scan.intensities[i] = 1f;
 
-                Debug.DrawRay(
-                    transform.position,
-                    direction * distance,
-                    Color.red
-                );
+                Debug.DrawRay(transform.position, direction * distance, Color.red);
             }
             else
             {
                 scan.ranges[i] = rangeMax;
                 scan.intensities[i] = 0f;
 
-                Debug.DrawRay(
-                    transform.position,
-                    direction * rangeMax,
-                    Color.green
-                );
+                Debug.DrawRay(transform.position, direction * rangeMax, Color.green);
             }
         }
 

@@ -16,11 +16,7 @@ public class WarehouseMapPublisher : MonoBehaviour
 
 	    ros = ROSConnection.GetOrCreateInstance();
 
-	    ros.RegisterPublisher<OccupancyGridMsg>(
-		topicName,
-		queue_size: 1,
-		latch: true
-	    );
+	    ros.RegisterPublisher<OccupancyGridMsg>(topicName, queue_size: 1, latch: true);
 
 	    mapGenerator.GenerateMap();
 
@@ -61,71 +57,49 @@ public class WarehouseMapPublisher : MonoBehaviour
 
         sbyte[] data = new sbyte[rosWidth * rosHeight];
 
-        for (int unityX = 0;
-             unityX < mapGenerator.GridWidth;
-             unityX++)
+        for (int unityX = 0; unityX < mapGenerator.GridWidth; unityX++)
         {
-            for (int unityZ = 0;
-                 unityZ < mapGenerator.GridHeight;
-                 unityZ++)
+            for (int unityZ = 0; unityZ < mapGenerator.GridHeight; unityZ++)
             {
                 int rosX = unityZ;
 
                 // Unity +X becomes ROS -Y
-                int rosY =
-                    mapGenerator.GridWidth - 1 - unityX;
+                int rosY = mapGenerator.GridWidth - 1 - unityX;
 
-                int rosIndex =
-                    rosY * rosWidth + rosX;
+                int rosIndex = rosY * rosWidth + rosX;
 
-                data[rosIndex] =
-                    mapGenerator.OccupiedGrid[unityX, unityZ]
-                    ? (sbyte)100
-                    : (sbyte)0;
+                data[rosIndex] = mapGenerator.OccupiedGrid[unityX, unityZ] ? (sbyte)100 : (sbyte)0;
             }
         }
 
-        OccupancyGridMsg mapMsg =
-            new OccupancyGridMsg();
+        OccupancyGridMsg mapMsg = new OccupancyGridMsg();
 
         mapMsg.header.frame_id = "map";
 
-        mapMsg.info.resolution =
-            mapGenerator.cellSize;
+        mapMsg.info.resolution = mapGenerator.cellSize;
 
-        mapMsg.info.width =
-            (uint)rosWidth;
+        mapMsg.info.width = (uint)rosWidth;
 
-        mapMsg.info.height =
-            (uint)rosHeight;
+        mapMsg.info.height = (uint)rosHeight;
 
         /*
          * Determine the ROS position of the
          * bottom-left corner of the converted map.
          */
 
-        Vector3 unityOrigin =
-            mapGenerator.MapOrigin;
+        Vector3 unityOrigin = mapGenerator.MapOrigin;
 
-        float unityMaxX =
-            unityOrigin.x +
-            mapGenerator.GridWidth *
-            mapGenerator.cellSize;
+        float unityMaxX = unityOrigin.x + mapGenerator.GridWidth * mapGenerator.cellSize;
 
-        double rosOriginX =
-            unityOrigin.z;
+        double rosOriginX = unityOrigin.z;
 
-        double rosOriginY =
-            -unityMaxX;
+        double rosOriginY = -unityMaxX;
 
-        mapMsg.info.origin.position.x =
-            rosOriginX;
+        mapMsg.info.origin.position.x = rosOriginX;
 
-        mapMsg.info.origin.position.y =
-            rosOriginY;
+        mapMsg.info.origin.position.y = rosOriginY;
 
-        mapMsg.info.origin.position.z =
-            0.0;
+        mapMsg.info.origin.position.z = 0.0;
 
         mapMsg.info.origin.orientation.x = 0.0;
         mapMsg.info.origin.orientation.y = 0.0;
@@ -136,10 +110,6 @@ public class WarehouseMapPublisher : MonoBehaviour
 
         ros.Publish(topicName, mapMsg);
 
-        Debug.Log(
-            $"Published ROS map: " +
-            $"{rosWidth} x {rosHeight}, " +
-            $"resolution = {mapGenerator.cellSize}"
-        );
+        Debug.Log($"Published ROS map: " + $"{rosWidth} x {rosHeight}, " + $"resolution = {mapGenerator.cellSize}");
     }
 }

@@ -27,48 +27,32 @@ public class MoveToPointPublisher : MonoBehaviour
     private bool hasFixedGoal = false;
     private Vector3 fixedGoal;
 
-
     private void Start()
     {
         InitializeROS();
     }
 
-
     private void InitializeROS()
     {
-        if (
-            initialized ||
-            Manager.Instance == null ||
-            !Manager.Instance.UseROS
-        )
+        if (initialized || Manager.Instance == null || !Manager.Instance.UseROS)
         {
             return;
         }
 
         ros = ROSConnection.GetOrCreateInstance();
 
-        ros.RegisterPublisher<PointMsg>(
-            goalTopic
-        );
+        ros.RegisterPublisher<PointMsg>(goalTopic);
 
-        ros.RegisterPublisher<PoseStampedMsg>(
-            poseTopic
-        );
+        ros.RegisterPublisher<PoseStampedMsg>(poseTopic);
 
         initialized = true;
 
-        Debug.Log(
-            "MoveToPointPublisher initialized"
-        );
+        Debug.Log("MoveToPointPublisher initialized");
     }
-
 
     private void Update()
     {
-        if (
-            Manager.Instance == null ||
-            !Manager.Instance.UseROS
-        )
+        if (Manager.Instance == null || !Manager.Instance.UseROS)
         {
             return;
         }
@@ -80,7 +64,6 @@ public class MoveToPointPublisher : MonoBehaviour
             return;
         }
 
-
         // ========================================================
         // Publish drone pose
         // ========================================================
@@ -89,10 +72,8 @@ public class MoveToPointPublisher : MonoBehaviour
         {
             PublishPose();
 
-            nextPosePublishTime =
-                Time.time + 1f / posePublishRate;
+            nextPosePublishTime = Time.time + 1f / posePublishRate;
         }
-
 
         // ========================================================
         // Publish movement target
@@ -103,19 +84,14 @@ public class MoveToPointPublisher : MonoBehaviour
             return;
         }
 
-
         // New persistent fixed-position system.
         if (hasFixedGoal)
         {
-            PublishGoal(
-                fixedGoal
-            );
+            PublishGoal(fixedGoal);
 
-            nextGoalPublishTime =
-                Time.time + 1f / goalPublishRate;
+            nextGoalPublishTime = Time.time + 1f / goalPublishRate;
         }
     }
-
 
     // ============================================================
     // POSE
@@ -128,31 +104,22 @@ public class MoveToPointPublisher : MonoBehaviour
             return;
         }
 
-        PoseStampedMsg message =
-            new PoseStampedMsg();
+        PoseStampedMsg message = new PoseStampedMsg();
 
-        message.header.frame_id =
-            "map";
+        message.header.frame_id = "map";
 
-        message.pose.position =
-            drone.position.To<FLU>();
+        message.pose.position = drone.position.To<FLU>();
 
-        message.pose.orientation =
-            drone.rotation.To<FLU>();
+        message.pose.orientation = drone.rotation.To<FLU>();
 
-        ros.Publish(
-            poseTopic,
-            message
-        );
+        ros.Publish(poseTopic, message);
     }
-
 
     // ============================================================
     // ONE-SHOT GOAL
     // ============================================================
 
-    public void PublishGoal(
-        Vector3 targetPosition)
+    public void PublishGoal(Vector3 targetPosition)
     {
         InitializeROS();
 
@@ -161,15 +128,10 @@ public class MoveToPointPublisher : MonoBehaviour
             return;
         }
 
-        PointMsg message =
-            targetPosition.To<FLU>();
+        PointMsg message = targetPosition.To<FLU>();
 
-        ros.Publish(
-            goalTopic,
-            message
-        );
+        ros.Publish(goalTopic, message);
     }
-
 
     // ============================================================
     // NEW PERSISTENT FIXED GOAL
@@ -178,22 +140,15 @@ public class MoveToPointPublisher : MonoBehaviour
     // ClearTarget() is called.
     // ============================================================
 
-    public void SetFixedGoal(
-        Vector3 position)
+    public void SetFixedGoal(Vector3 position)
     {
-        fixedGoal =
-            position;
+        fixedGoal = position;
 
-        hasFixedGoal =
-            true;
-
+        hasFixedGoal = true;
 
         // Send once immediately instead of waiting for Update().
-        PublishGoal(
-            fixedGoal
-        );
+        PublishGoal(fixedGoal);
     }
-
 
     // ============================================================
     // CLEAR ALL GOALS
@@ -201,10 +156,8 @@ public class MoveToPointPublisher : MonoBehaviour
 
     public void ClearTarget()
     {
-        hasFixedGoal =
-            false;
+        hasFixedGoal = false;
     }
-
 
     public bool HasFixedGoal()
     {

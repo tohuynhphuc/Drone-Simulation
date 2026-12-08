@@ -8,30 +8,25 @@ public class DronePickupZone : MonoBehaviour
 
     private KeyCode pickupKey = KeyCode.F;
 
-    private readonly HashSet<Pickupable> nearbyObjects =
-        new HashSet<Pickupable>();
+    private readonly HashSet<Pickupable> nearbyObjects = new HashSet<Pickupable>();
 
     private Pickupable carriedObject;
     private BoxCollider carriedCollider;
-
 
     public bool IsCarrying
     {
         get { return carriedObject != null; }
     }
 
-
     public Pickupable CarriedObject
     {
         get { return carriedObject; }
     }
 
-
     public BoxCollider CarriedCollider
     {
         get { return carriedCollider; }
     }
-
 
     private void Update()
     {
@@ -48,7 +43,6 @@ public class DronePickupZone : MonoBehaviour
         }
     }
 
-
     // ------------------------------------------------------------
     // Check whether a SPECIFIC package is inside pickup trigger
     // ------------------------------------------------------------
@@ -62,7 +56,6 @@ public class DronePickupZone : MonoBehaviour
 
         return nearbyObjects.Contains(target);
     }
-
 
     // ------------------------------------------------------------
     // Manual pickup:
@@ -86,11 +79,7 @@ public class DronePickupZone : MonoBehaviour
                 continue;
             }
 
-            float distance =
-                Vector3.Distance(
-                    transform.position,
-                    candidate.transform.position
-                );
+            float distance = Vector3.Distance(transform.position, candidate.transform.position);
 
             if (distance < closestDistance)
             {
@@ -101,16 +90,13 @@ public class DronePickupZone : MonoBehaviour
 
         if (closestObject == null)
         {
-            Debug.Log(
-                "No object close enough to pick up."
-            );
+            Debug.Log("No object close enough to pick up.");
 
             return false;
         }
 
         return Pickup(closestObject);
     }
-
 
     // ------------------------------------------------------------
     // Automatic pickup:
@@ -121,90 +107,59 @@ public class DronePickupZone : MonoBehaviour
     {
         if (target == null)
         {
-            Debug.LogWarning(
-                "Pickup target is null."
-            );
+            Debug.LogWarning("Pickup target is null.");
 
             return false;
         }
-
 
         if (carriedObject != null)
         {
-            Debug.LogWarning(
-                "Drone is already carrying a package."
-            );
+            Debug.LogWarning("Drone is already carrying a package.");
 
             return false;
         }
-
 
         if (!nearbyObjects.Contains(target))
         {
-            Debug.LogWarning(
-                "Target package is not inside pickup zone: "
-                + target.name
-            );
+            Debug.LogWarning("Target package is not inside pickup zone: " + target.name);
 
             return false;
         }
-
 
         carriedObject = target;
 
         nearbyObjects.Remove(target);
 
+        Rigidbody objectBody = carriedObject.GetComponent<Rigidbody>();
 
-        Rigidbody objectBody =
-            carriedObject.GetComponent<Rigidbody>();
-
-        carriedCollider =
-            carriedObject.GetComponent<BoxCollider>();
-
+        carriedCollider = carriedObject.GetComponent<BoxCollider>();
 
         if (objectBody != null)
         {
-            objectBody.velocity =
-                Vector3.zero;
+            objectBody.velocity = Vector3.zero;
 
-            objectBody.angularVelocity =
-                Vector3.zero;
+            objectBody.angularVelocity = Vector3.zero;
 
-            objectBody.useGravity =
-                false;
+            objectBody.useGravity = false;
 
-            objectBody.isKinematic =
-                true;
+            objectBody.isKinematic = true;
         }
-
 
         if (carriedCollider != null)
         {
-            carriedCollider.enabled =
-                false;
+            carriedCollider.enabled = false;
         }
 
+        carriedObject.transform.SetParent(transform);
 
-        carriedObject.transform.SetParent(
-            transform
-        );
+        carriedObject.transform.localPosition = Vector3.zero;
 
-        carriedObject.transform.localPosition =
-            Vector3.zero;
+        carriedObject.transform.localRotation = Quaternion.identity;
 
-        carriedObject.transform.localRotation =
-            Quaternion.identity;
-
-
-        Debug.Log(
-            "Picked up: "
-            + carriedObject.name
-        );
-
+        Debug.Log("Picked up: " + carriedObject.name);
 
         return true;
     }
-
 
     // ------------------------------------------------------------
     // DROP
@@ -217,53 +172,33 @@ public class DronePickupZone : MonoBehaviour
             return;
         }
 
+        Rigidbody objectBody = carriedObject.GetComponent<Rigidbody>();
 
-        Rigidbody objectBody =
-            carriedObject.GetComponent<Rigidbody>();
-
-
-        carriedObject.transform.SetParent(
-            null
-        );
-
+        carriedObject.transform.SetParent(null);
 
         if (carriedCollider != null)
         {
-            carriedCollider.enabled =
-                true;
+            carriedCollider.enabled = true;
         }
-
 
         if (objectBody != null)
         {
-            objectBody.isKinematic =
-                false;
+            objectBody.isKinematic = false;
 
-            objectBody.useGravity =
-                true;
-
+            objectBody.useGravity = true;
 
             if (droneBody != null)
             {
-                objectBody.velocity =
-                    droneBody.velocity;
+                objectBody.velocity = droneBody.velocity;
             }
         }
 
+        Debug.Log("Dropped: " + carriedObject.name);
 
-        Debug.Log(
-            "Dropped: "
-            + carriedObject.name
-        );
+        carriedObject = null;
 
-
-        carriedObject =
-            null;
-
-        carriedCollider =
-            null;
+        carriedCollider = null;
     }
-
 
     // ------------------------------------------------------------
     // TRIGGER
@@ -271,54 +206,34 @@ public class DronePickupZone : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        Pickupable pickupObject =
-            other.GetComponentInParent<Pickupable>();
-
+        Pickupable pickupObject = other.GetComponentInParent<Pickupable>();
 
         if (pickupObject == null)
         {
             return;
         }
-
 
         if (carriedObject == pickupObject)
         {
             return;
         }
 
+        nearbyObjects.Add(pickupObject);
 
-        nearbyObjects.Add(
-            pickupObject
-        );
-
-
-        Debug.Log(
-            "Object ENTERED pickup range: "
-            + pickupObject.name
-        );
+        Debug.Log("Object ENTERED pickup range: " + pickupObject.name);
     }
-
 
     private void OnTriggerExit(Collider other)
     {
-        Pickupable pickupObject =
-            other.GetComponentInParent<Pickupable>();
-
+        Pickupable pickupObject = other.GetComponentInParent<Pickupable>();
 
         if (pickupObject == null)
         {
             return;
         }
 
+        nearbyObjects.Remove(pickupObject);
 
-        nearbyObjects.Remove(
-            pickupObject
-        );
-
-
-        Debug.Log(
-            "Object LEFT pickup range: "
-            + pickupObject.name
-        );
+        Debug.Log("Object LEFT pickup range: " + pickupObject.name);
     }
 }
