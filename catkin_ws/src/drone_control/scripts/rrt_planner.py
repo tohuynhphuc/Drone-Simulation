@@ -20,50 +20,20 @@ class RRTNode:
         self.max_iterations = rospy.get_param("~max_iterations", 5000)
         self.step_size = rospy.get_param("~step_size", 1.0)
         self.goal_threshold = rospy.get_param("~goal_threshold", 1.0)
-        self.goal_sample_rate = rospy.get_param(
-            "~goal_sample_rate",
-            0.15,
-        )
-        self.waypoint_threshold = rospy.get_param(
-            "~waypoint_threshold",
-            0.4,
-        )
+        self.goal_sample_rate = rospy.get_param("~goal_sample_rate", 0.15,)
+        self.waypoint_threshold = rospy.get_param("~waypoint_threshold", 0.4,)
 
-        rospy.Subscriber(
-            "/map",
-            OccupancyGrid,
-            self.map_callback,
-            queue_size=1,
-        )
+        rospy.Subscriber("/map", OccupancyGrid, self.map_callback, queue_size=1,)
 
-        rospy.Subscriber(
-            "/drone/pose",
-            PoseStamped,
-            self.pose_callback,
-            queue_size=1,
-        )
+        rospy.Subscriber("/drone/pose", PoseStamped, self.pose_callback, queue_size=1,)
 
         # RViz's "2D Nav Goal" publishes this topic.
-        rospy.Subscriber(
-            "/move_base_simple/goal",
-            PoseStamped,
-            self.goal_callback,
-            queue_size=1,
-        )
+        rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.goal_callback, queue_size=1,)
 
         # Existing move_to_point.py subscribes to this topic.
-        self.waypoint_pub = rospy.Publisher(
-            "/drone/goal",
-            Point,
-            queue_size=1,
-        )
+        self.waypoint_pub = rospy.Publisher("/drone/goal", Point, queue_size=1,)
 
-        self.path_pub = rospy.Publisher(
-            "/drone/rrt_path",
-            Path,
-            queue_size=1,
-            latch=True,
-        )
+        self.path_pub = rospy.Publisher("/drone/rrt_path", Path, queue_size=1, latch=True,)
 
         rospy.Timer(rospy.Duration(0.1), self.follow_path)
 
@@ -84,21 +54,11 @@ class RRTNode:
             rospy.logwarn("Cannot plan yet: no drone pose received.")
             return
 
-        self.goal = (
-            msg.pose.position.x,
-            msg.pose.position.y,
-        )
+        self.goal = (msg.pose.position.x, msg.pose.position.y,)
 
-        start = (
-            self.pose_msg.pose.position.x,
-            self.pose_msg.pose.position.y,
-        )
+        start = (self.pose_msg.pose.position.x, self.pose_msg.pose.position.y,)
 
-        rospy.loginfo(
-            "Planning RRT path from %s to %s",
-            start,
-            self.goal,
-        )
+        rospy.loginfo("Planning RRT path from %s to %s", start, self.goal,)
 
         self.path = self.plan(start, self.goal)
 
@@ -112,10 +72,7 @@ class RRTNode:
 
         self.publish_path(self.path)
 
-        rospy.loginfo(
-            "RRT found a path with %d waypoints.",
-            len(self.path),
-        )
+        rospy.loginfo("RRT found a path with %d waypoints.", len(self.path),)
 
     def plan(self, start, goal):
         if not self.is_free_world(start[0], start[1]):
@@ -126,13 +83,7 @@ class RRTNode:
             rospy.logwarn("RRT goal position is occupied.")
             return []
 
-        nodes = [
-            {
-                "x": start[0],
-                "y": start[1],
-                "parent": -1,
-            }
-        ]
+        nodes = [{"x": start[0], "y": start[1], "parent": -1,}]
 
         for _ in range(self.max_iterations):
             sample = self.sample_position(goal)
@@ -140,48 +91,22 @@ class RRTNode:
             nearest_index = self.nearest_node(nodes, sample)
             nearest = nodes[nearest_index]
 
-            new_point = self.steer(
-                (nearest["x"], nearest["y"]),
-                sample,
-            )
+            new_point = self.steer((nearest["x"], nearest["y"]), sample,)
 
-            if not self.is_free_world(
-                new_point[0],
-                new_point[1],
-            ):
+            if not self.is_free_world(new_point[0], new_point[1],):
                 continue
 
-            if not self.segment_is_free(
-                (nearest["x"], nearest["y"]),
-                new_point,
-            ):
+            if not self.segment_is_free((nearest["x"], nearest["y"]), new_point,):
                 continue
 
-            nodes.append(
-                {
-                    "x": new_point[0],
-                    "y": new_point[1],
-                    "parent": nearest_index,
-                }
-            )
+            nodes.append({"x": new_point[0], "y": new_point[1], "parent": nearest_index,})
 
             new_index = len(nodes) - 1
 
-            if self.distance(
-                new_point, goal
-            ) <= self.goal_threshold and self.segment_is_free(new_point, goal):
-                nodes.append(
-                    {
-                        "x": goal[0],
-                        "y": goal[1],
-                        "parent": new_index,
-                    }
-                )
+            if self.distance(new_point, goal) <= self.goal_threshold and self.segment_is_free(new_point, goal):
+                nodes.append({"x": goal[0], "y": goal[1], "parent": new_index,})
 
-                return self.build_path(
-                    nodes,
-                    len(nodes) - 1,
-                )
+                return self.build_path(nodes, len(nodes) - 1,)
 
         return []
 
@@ -194,15 +119,9 @@ class RRTNode:
         map_width = info.width * info.resolution
         map_height = info.height * info.resolution
 
-        x = random.uniform(
-            info.origin.position.x,
-            info.origin.position.x + map_width,
-        )
+        x = random.uniform(info.origin.position.x, info.origin.position.x + map_width,)
 
-        y = random.uniform(
-            info.origin.position.y,
-            info.origin.position.y + map_height,
-        )
+        y = random.uniform(info.origin.position.y, info.origin.position.y + map_height,)
 
         return x, y
 
@@ -211,10 +130,7 @@ class RRTNode:
         nearest_distance = float("inf")
 
         for index, node in enumerate(nodes):
-            distance = self.distance(
-                (node["x"], node["y"]),
-                point,
-            )
+            distance = self.distance((node["x"], node["y"]), point,)
 
             if distance < nearest_distance:
                 nearest_distance = distance
@@ -233,16 +149,10 @@ class RRTNode:
 
         scale = self.step_size / distance
 
-        return (
-            source[0] + dx * scale,
-            source[1] + dy * scale,
-        )
+        return (source[0] + dx * scale, source[1] + dy * scale,)
 
     def distance(self, a, b):
-        return math.hypot(
-            b[0] - a[0],
-            b[1] - a[1],
-        )
+        return math.hypot(b[0] - a[0], b[1] - a[1],)
 
     def world_to_grid(self, x, y):
         info = self.map_msg.info
@@ -281,10 +191,7 @@ class RRTNode:
         resolution = self.map_msg.info.resolution
         sample_spacing = max(resolution * 0.5, 0.05)
 
-        samples = max(
-            1,
-            int(math.ceil(distance / sample_spacing)),
-        )
+        samples = max(1, int(math.ceil(distance / sample_spacing)),)
 
         for index in range(samples + 1):
             ratio = float(index) / float(samples)
@@ -304,12 +211,7 @@ class RRTNode:
         while current_index >= 0:
             node = nodes[current_index]
 
-            reverse_path.append(
-                (
-                    node["x"],
-                    node["y"],
-                )
-            )
+            reverse_path.append((node["x"], node["y"],))
 
             current_index = node["parent"]
 
@@ -360,17 +262,10 @@ class RRTNode:
 
         waypoint = self.path[self.current_waypoint_index]
 
-        current_position = (
-            self.pose_msg.pose.position.x,
-            self.pose_msg.pose.position.y,
-        )
+        current_position = (self.pose_msg.pose.position.x, self.pose_msg.pose.position.y,)
 
         if self.distance(current_position, waypoint) <= self.waypoint_threshold:
-            rospy.loginfo(
-                "Reached waypoint %d/%d",
-                self.current_waypoint_index + 1,
-                len(self.path),
-            )
+            rospy.loginfo("Reached waypoint %d/%d", self.current_waypoint_index + 1, len(self.path),)
 
             self.current_waypoint_index += 1
 

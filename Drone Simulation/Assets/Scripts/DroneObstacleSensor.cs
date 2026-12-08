@@ -2,8 +2,7 @@ using UnityEngine;
 using Unity.Robotics.ROSTCPConnector;
 using RosMessageTypes.Sensor;
 
-public class DroneObstacleSensor : MonoBehaviour
-{
+public class DroneObstacleSensor : MonoBehaviour {
     [Header("ROS")]
     [SerializeField] private string scanTopic = "/drone/scan";
 
@@ -22,8 +21,7 @@ public class DroneObstacleSensor : MonoBehaviour
 
     private int rayCount;
 
-    private void Start()
-    {
+    private void Start() {
         ros = ROSConnection.GetOrCreateInstance();
         ros.RegisterPublisher<LaserScanMsg>(scanTopic);
 
@@ -31,25 +29,19 @@ public class DroneObstacleSensor : MonoBehaviour
 
         publishTimer = 0f;
 
-        Debug.Log(
-            $"DroneObstacleSensor started. " +
-            $"Publishing {rayCount} rays to {scanTopic}"
-        );
+        Debug.Log($"DroneObstacleSensor started. " + $"Publishing {rayCount} rays to {scanTopic}");
     }
 
-    private void Update()
-    {
+    private void Update() {
         publishTimer += Time.deltaTime;
 
-        if (publishTimer >= 1f / publishRate)
-        {
+        if (publishTimer >= 1f / publishRate) {
             publishTimer = 0f;
             PublishScan();
         }
     }
 
-    private void PublishScan()
-    {
+    private void PublishScan() {
         LaserScanMsg scan = new LaserScanMsg();
 
         scan.header.frame_id = "sonar_link";
@@ -64,56 +56,32 @@ public class DroneObstacleSensor : MonoBehaviour
         scan.ranges = new float[rayCount];
         scan.intensities = new float[rayCount];
 
-        for (int i = 0; i < rayCount; i++)
-        {
+        for (int i = 0; i < rayCount; i++) {
             float angle = -scanAngle * 0.5f + i * rayAngleStep;
 
-            Vector3 direction =
-                Quaternion.AngleAxis(angle, transform.up) * transform.forward;
+            Vector3 direction = Quaternion.AngleAxis(angle, transform.up) * transform.forward;
 
-            if (i == 0 || i == rayCount / 2 || i == rayCount - 1)
-            {
-                Debug.Log(
-                    $"Ray {i}: angle={angle}, direction={direction}"
-                );
+            if (i == 0 || i == rayCount / 2 || i == rayCount - 1) {
+                Debug.Log($"Ray {i}: angle={angle}, direction={direction}");
             }
 
             Ray ray = new Ray(transform.position, direction);
 
-            if (Physics.Raycast(
-                    ray,
-                    out RaycastHit hit,
-                    rangeMax,
-                    obstacleMask,
-                    QueryTriggerInteraction.Ignore))
-            {
+            if (Physics.Raycast(ray, out RaycastHit hit, rangeMax, obstacleMask, QueryTriggerInteraction.Ignore)) {
                 float distance = hit.distance;
 
-                distance = Mathf.Clamp(
-                    distance,
-                    rangeMin,
-                    rangeMax
-                );
+                distance = Mathf.Clamp(distance, rangeMin, rangeMax);
 
                 scan.ranges[i] = distance;
                 scan.intensities[i] = 1f;
 
-                Debug.DrawRay(
-                    transform.position,
-                    direction * distance,
-                    Color.red
-                );
+                Debug.DrawRay(transform.position, direction * distance, Color.red);
             }
-            else
-            {
+            else {
                 scan.ranges[i] = rangeMax;
                 scan.intensities[i] = 0f;
 
-                Debug.DrawRay(
-                    transform.position,
-                    direction * rangeMax,
-                    Color.green
-                );
+                Debug.DrawRay(transform.position, direction * rangeMax, Color.green);
             }
         }
 

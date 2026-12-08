@@ -173,18 +173,10 @@ public class DroneFlightController : MonoBehaviour {
 
         Vector3 center = proxy.transform.TransformPoint(proxy.center);
 
-        Vector3 halfExtents = Vector3.Scale(
-            proxy.size * 0.5f,
-            AbsVector(proxy.transform.lossyScale)
-        );
+        Vector3 halfExtents = Vector3.Scale(proxy.size * 0.5f, AbsVector(proxy.transform.lossyScale));
 
-        Collider[] overlaps = Physics.OverlapBox(
-            center,
-            halfExtents,
-            proxy.transform.rotation,
-            ~0,
-            QueryTriggerInteraction.Ignore
-        );
+        Collider[] overlaps = Physics.OverlapBox(center, halfExtents, proxy.transform.rotation, ~0,
+            QueryTriggerInteraction.Ignore);
 
         foreach (Collider collider in overlaps) {
             if (ShouldIgnoreCargoCollision(collider)) {
@@ -194,15 +186,8 @@ public class DroneFlightController : MonoBehaviour {
             return true;
         }
 
-        RaycastHit[] hits = Physics.BoxCastAll(
-            center,
-            halfExtents,
-            Vector3.down,
-            proxy.transform.rotation,
-            cargoGroundClearance,
-            ~0,
-            QueryTriggerInteraction.Ignore
-        );
+        RaycastHit[] hits = Physics.BoxCastAll(center, halfExtents, Vector3.down, proxy.transform.rotation,
+            cargoGroundClearance, ~0, QueryTriggerInteraction.Ignore);
 
         foreach (RaycastHit hit in hits) {
             if (ShouldIgnoreCargoCollision(hit.collider)) {
@@ -224,10 +209,7 @@ public class DroneFlightController : MonoBehaviour {
             return true;
         }
 
-        if (
-            pickupZone.CarriedObject != null &&
-            collider.transform.IsChildOf(pickupZone.CarriedObject.transform)
-        ) {
+        if (pickupZone.CarriedObject != null && collider.transform.IsChildOf(pickupZone.CarriedObject.transform)) {
             return true;
         }
 
@@ -235,10 +217,6 @@ public class DroneFlightController : MonoBehaviour {
     }
 
     private Vector3 AbsVector(Vector3 value) {
-        return new Vector3(
-            Mathf.Abs(value.x),
-            Mathf.Abs(value.y),
-            Mathf.Abs(value.z)
-        );
+        return new Vector3(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
     }
 }

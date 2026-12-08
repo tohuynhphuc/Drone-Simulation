@@ -1,7 +1,3 @@
 public enum PackageType {
-    RED,
-    GREEN,
-    BLUE,
-    PINK,
-    YELLOW
+    RED, GREEN, BLUE, PINK, YELLOW
 }

@@ -3,8 +3,7 @@ using Unity.Robotics.ROSTCPConnector;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
-public class MoveToPointPublisher : MonoBehaviour
-{
+public class MoveToPointPublisher : MonoBehaviour {
     [Header("ROS Topics")]
     [SerializeField] private string goalTopic = "/drone/goal";
     [SerializeField] private string poseTopic = "/drone/pose";
@@ -27,149 +26,98 @@ public class MoveToPointPublisher : MonoBehaviour
     private bool hasFixedGoal = false;
     private Vector3 fixedGoal;
 
-
-    private void Start()
-    {
+    private void Start() {
         InitializeROS();
     }
 
-
-    private void InitializeROS()
-    {
-        if (
-            initialized ||
-            Manager.Instance == null ||
-            !Manager.Instance.UseROS
-        )
-        {
+    private void InitializeROS() {
+        if (initialized || Manager.Instance == null || !Manager.Instance.UseROS) {
             return;
         }
 
         ros = ROSConnection.GetOrCreateInstance();
 
-        ros.RegisterPublisher<PointMsg>(
-            goalTopic
-        );
+        ros.RegisterPublisher<PointMsg>(goalTopic);
 
-        ros.RegisterPublisher<PoseStampedMsg>(
-            poseTopic
-        );
+        ros.RegisterPublisher<PoseStampedMsg>(poseTopic);
 
         initialized = true;
 
-        Debug.Log(
-            "MoveToPointPublisher initialized"
-        );
+        Debug.Log("MoveToPointPublisher initialized");
     }
 
-
-    private void Update()
-    {
-        if (
-            Manager.Instance == null ||
-            !Manager.Instance.UseROS
-        )
-        {
+    private void Update() {
+        if (Manager.Instance == null || !Manager.Instance.UseROS) {
             return;
         }
 
         InitializeROS();
 
-        if (!initialized)
-        {
+        if (!initialized) {
             return;
         }
-
 
         // ========================================================
         // Publish drone pose
         // ========================================================
 
-        if (Time.time >= nextPosePublishTime)
-        {
+        if (Time.time >= nextPosePublishTime) {
             PublishPose();
 
-            nextPosePublishTime =
-                Time.time + 1f / posePublishRate;
+            nextPosePublishTime = Time.time + 1f / posePublishRate;
         }
-
 
         // ========================================================
         // Publish movement target
         // ========================================================
 
-        if (Time.time < nextGoalPublishTime)
-        {
+        if (Time.time < nextGoalPublishTime) {
             return;
         }
 
-
         // New persistent fixed-position system.
-        if (hasFixedGoal)
-        {
-            PublishGoal(
-                fixedGoal
-            );
+        if (hasFixedGoal) {
+            PublishGoal(fixedGoal);
 
-            nextGoalPublishTime =
-                Time.time + 1f / goalPublishRate;
+            nextGoalPublishTime = Time.time + 1f / goalPublishRate;
         }
     }
-
 
     // ============================================================
     // POSE
     // ============================================================
 
-    private void PublishPose()
-    {
-        if (drone == null)
-        {
+    private void PublishPose() {
+        if (drone == null) {
             return;
         }
 
-        PoseStampedMsg message =
-            new PoseStampedMsg();
+        PoseStampedMsg message = new PoseStampedMsg();
 
-        message.header.frame_id =
-            "map";
+        message.header.frame_id = "map";
 
-        message.pose.position =
-            drone.position.To<FLU>();
+        message.pose.position = drone.position.To<FLU>();
 
-        message.pose.orientation =
-            drone.rotation.To<FLU>();
+        message.pose.orientation = drone.rotation.To<FLU>();
 
-        ros.Publish(
-            poseTopic,
-            message
-        );
+        ros.Publish(poseTopic, message);
     }
-
 
     // ============================================================
     // ONE-SHOT GOAL
     // ============================================================
 
-    public void PublishGoal(
-        Vector3 targetPosition)
-    {
+    public void PublishGoal(Vector3 targetPosition) {
         InitializeROS();
 
-        if (!initialized)
-        {
+        if (!initialized) {
             return;
         }
 
-        PointMsg message =
-            targetPosition.To<FLU>();
+        PointMsg message = targetPosition.To<FLU>();
 
-        ros.Publish(
-            goalTopic,
-            message
-        );
+        ros.Publish(goalTopic, message);
     }
-
 
     // ============================================================
     // NEW PERSISTENT FIXED GOAL
@@ -178,36 +126,24 @@ public class MoveToPointPublisher : MonoBehaviour
     // ClearTarget() is called.
     // ============================================================
 
-    public void SetFixedGoal(
-        Vector3 position)
-    {
-        fixedGoal =
-            position;
+    public void SetFixedGoal(Vector3 position) {
+        fixedGoal = position;
 
-        hasFixedGoal =
-            true;
-
+        hasFixedGoal = true;
 
         // Send once immediately instead of waiting for Update().
-        PublishGoal(
-            fixedGoal
-        );
+        PublishGoal(fixedGoal);
     }
-
 
     // ============================================================
     // CLEAR ALL GOALS
     // ============================================================
 
-    public void ClearTarget()
-    {
-        hasFixedGoal =
-            false;
+    public void ClearTarget() {
+        hasFixedGoal = false;
     }
 
-
-    public bool HasFixedGoal()
-    {
+    public bool HasFixedGoal() {
         return hasFixedGoal;
     }
 }
