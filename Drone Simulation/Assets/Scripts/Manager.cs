@@ -2,10 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Manager : MonoBehaviour
-{
-    public static Manager Instance
-    {
+public class Manager : MonoBehaviour {
+    public static Manager Instance {
         get;
         private set;
     }
@@ -73,15 +71,12 @@ public class Manager : MonoBehaviour
     private bool stageFailed = false;
     private bool deliverySucceeded = false;
 
-    public bool UseROS
-    {
-        get
-        {
+    public bool UseROS {
+        get {
             return useROS;
         }
 
-        set
-        {
+        set {
             useROS = value;
         }
     }
@@ -90,10 +85,8 @@ public class Manager : MonoBehaviour
     // INITIALIZATION
     // ============================================================
 
-    private void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
+    private void Awake() {
+        if (Instance != null && Instance != this) {
             Destroy(gameObject);
 
             return;
@@ -103,21 +96,17 @@ public class Manager : MonoBehaviour
 
         DontDestroyOnLoad(gameObject);
 
-        if (aStarGoalPublisher == null)
-        {
+        if (aStarGoalPublisher == null) {
             aStarGoalPublisher = GetComponent<AStarGoalPublisher>();
         }
 
-        if (pathDoneSubscriber == null)
-        {
+        if (pathDoneSubscriber == null) {
             pathDoneSubscriber = GetComponent<PathDoneSubscriber>();
         }
     }
 
-    private void Start()
-    {
-        if (useROS && enableAutomaticPackageSorting)
-        {
+    private void Start() {
+        if (useROS && enableAutomaticPackageSorting) {
             StartCoroutine(DeliveryTest());
         }
     }
@@ -126,10 +115,8 @@ public class Manager : MonoBehaviour
     // MULTI-PACKAGE DELIVERY TEST
     // ============================================================
 
-    private IEnumerator DeliveryTest()
-    {
-        if (!ValidateReferences())
-        {
+    private IEnumerator DeliveryTest() {
+        if (!ValidateReferences()) {
             yield break;
         }
 
@@ -137,8 +124,7 @@ public class Manager : MonoBehaviour
 
         PackageSpawner spawner = packagesParent.GetComponent<PackageSpawner>();
 
-        if (spawner == null)
-        {
+        if (spawner == null) {
             Debug.LogError("PackageSpawner not found.");
             yield break;
         }
@@ -150,16 +136,13 @@ public class Manager : MonoBehaviour
         // Snapshot the packages before pickup detaches them from packagesParent.
         List<Transform> pendingPackages = new List<Transform>();
 
-        foreach (Transform child in packagesParent.transform)
-        {
-            if (child != null && child.GetComponent<Pickupable>() != null)
-            {
+        foreach (Transform child in packagesParent.transform) {
+            if (child != null && child.GetComponent<Pickupable>() != null) {
                 pendingPackages.Add(child);
             }
         }
 
-        if (pendingPackages.Count == 0)
-        {
+        if (pendingPackages.Count == 0) {
             Debug.LogError("No packages spawned.");
             yield break;
         }
@@ -168,12 +151,10 @@ public class Manager : MonoBehaviour
 
         int deliveredCount = 0;
 
-        for (int i = 0; i < pendingPackages.Count; i++)
-        {
+        for (int i = 0; i < pendingPackages.Count; i++) {
             Transform targetPackage = pendingPackages[i];
 
-            if (targetPackage == null)
-            {
+            if (targetPackage == null) {
                 Debug.LogWarning("Skipping a package that no longer exists.");
 
                 continue;
@@ -189,8 +170,7 @@ public class Manager : MonoBehaviour
 
             moveToPointPublisher.ClearTarget();
 
-            if (!deliverySucceeded)
-            {
+            if (!deliverySucceeded) {
                 Debug.LogError("Delivery failed for " + targetPackage.name + ". Stopping queue.");
 
                 yield break;
@@ -214,19 +194,16 @@ public class Manager : MonoBehaviour
     // FULL MISSION
     // ============================================================
 
-    private IEnumerator PickupAndDeliverWithAStar(Transform targetPackage)
-    {
+    private IEnumerator PickupAndDeliverWithAStar(Transform targetPackage) {
         deliverySucceeded = false;
 
-        if (targetPackage == null)
-        {
+        if (targetPackage == null) {
             yield break;
         }
 
         Pickupable targetPickupable = targetPackage.GetComponent<Pickupable>();
 
-        if (targetPickupable == null)
-        {
+        if (targetPickupable == null) {
             Debug.LogError("Selected package has no Pickupable.");
 
             yield break;
@@ -242,8 +219,7 @@ public class Manager : MonoBehaviour
 
         yield return StartCoroutine(NavigateWithAStar(packageCruiseTarget, "package"));
 
-        if (stageFailed)
-        {
+        if (stageFailed) {
             yield break;
         }
 
@@ -262,10 +238,8 @@ public class Manager : MonoBehaviour
         // Keep correcting position until the actual target
         // enters the actual PickupZone trigger.
 
-        while (!pickupZone.IsObjectInRange(targetPickupable))
-        {
-            if (targetPackage == null)
-            {
+        while (!pickupZone.IsObjectInRange(targetPickupable)) {
+            if (targetPackage == null) {
                 moveToPointPublisher.ClearTarget();
 
                 Debug.LogError("Target package disappeared.");
@@ -276,8 +250,7 @@ public class Manager : MonoBehaviour
             // Recalculate because pickup-zone offset can change
             // slightly when the drone rotates.
 
-            if (lastGoalUpdate < 0f || Time.time - lastGoalUpdate >= 0.25f)
-            {
+            if (lastGoalUpdate < 0f || Time.time - lastGoalUpdate >= 0.25f) {
                 Vector3 pickupPosition = GetDronePositionForPickup(targetPackage.position);
 
                 Debug.Log("Drone pickup target: " + pickupPosition);
@@ -289,8 +262,7 @@ public class Manager : MonoBehaviour
                 lastGoalUpdate = Time.time;
             }
 
-            if (Time.time - startTime > navigationTimeout)
-            {
+            if (Time.time - startTime > navigationTimeout) {
                 moveToPointPublisher.ClearTarget();
 
                 Debug.LogError("Pickup approach timed out. " + "Target package never entered pickup zone.");
@@ -314,8 +286,7 @@ public class Manager : MonoBehaviour
 
         bool pickedUp = pickupZone.Pickup(targetPickupable);
 
-        if (!pickedUp || pickupZone.CarriedObject == null)
-        {
+        if (!pickedUp || pickupZone.CarriedObject == null) {
             Debug.LogError("Pickup failed even though target " + "entered PickupZone.");
 
             yield break;
@@ -337,8 +308,7 @@ public class Manager : MonoBehaviour
 
         DropZone dropZone = FindDropZone(carriedPackage.packageType);
 
-        if (dropZone == null)
-        {
+        if (dropZone == null) {
             Debug.LogError("No matching drop zone for " + carriedPackage.packageType);
 
             pickupZone.Drop();
@@ -354,8 +324,7 @@ public class Manager : MonoBehaviour
 
         yield return StartCoroutine(RiseToCruiseAltitude("after pickup"));
 
-        if (stageFailed)
-        {
+        if (stageFailed) {
             yield break;
         }
 
@@ -370,8 +339,7 @@ public class Manager : MonoBehaviour
 
         yield return StartCoroutine(NavigateWithAStar(dropCruiseTarget, "drop zone"));
 
-        if (stageFailed)
-        {
+        if (stageFailed) {
             yield break;
         }
 
@@ -389,8 +357,7 @@ public class Manager : MonoBehaviour
 
         yield return StartCoroutine(MoveDirectTo(dropDronePosition, "drop position"));
 
-        if (stageFailed)
-        {
+        if (stageFailed) {
             yield break;
         }
 
@@ -416,8 +383,7 @@ public class Manager : MonoBehaviour
 
         yield return StartCoroutine(RiseToCruiseAltitude("after drop"));
 
-        if (stageFailed)
-        {
+        if (stageFailed) {
             yield break;
         }
 
@@ -434,8 +400,7 @@ public class Manager : MonoBehaviour
     // A* NAVIGATION
     // ============================================================
 
-    private IEnumerator NavigateWithAStar(Vector3 targetPosition, string targetName)
-    {
+    private IEnumerator NavigateWithAStar(Vector3 targetPosition, string targetName) {
         stageFailed = false;
 
         // Prevent Unity direct controller from fighting
@@ -450,10 +415,8 @@ public class Manager : MonoBehaviour
 
         float startTime = Time.time;
 
-        while (!pathDoneSubscriber.PathDone)
-        {
-            if (Time.time - startTime > navigationTimeout)
-            {
+        while (!pathDoneSubscriber.PathDone) {
+            if (Time.time - startTime > navigationTimeout) {
                 Debug.LogError("A* navigation to " + targetName + " timed out.");
 
                 stageFailed = true;
@@ -471,8 +434,7 @@ public class Manager : MonoBehaviour
     // VERTICAL RISE
     // ============================================================
 
-    private IEnumerator RiseToCruiseAltitude(string stageName)
-    {
+    private IEnumerator RiseToCruiseAltitude(string stageName) {
         stageFailed = false;
 
         moveToPointPublisher.ClearTarget();
@@ -487,10 +449,8 @@ public class Manager : MonoBehaviour
         float startTime = Time.time;
 
         // For a rise, altitude is what matters.
-        while (Mathf.Abs(drone.position.y - cruiseAltitude) > altitudeArrivalDistance)
-        {
-            if (Time.time - startTime > navigationTimeout)
-            {
+        while (Mathf.Abs(drone.position.y - cruiseAltitude) > altitudeArrivalDistance) {
+            if (Time.time - startTime > navigationTimeout) {
                 moveToPointPublisher.ClearTarget();
 
                 Debug.LogError("Rise timed out. " + "Current altitude=" + drone.position.y);
@@ -516,8 +476,7 @@ public class Manager : MonoBehaviour
     // DIRECT PRECISION MOVEMENT
     // ============================================================
 
-    private IEnumerator MoveDirectTo(Vector3 targetPosition, string stageName)
-    {
+    private IEnumerator MoveDirectTo(Vector3 targetPosition, string stageName) {
         stageFailed = false;
 
         moveToPointPublisher.ClearTarget();
@@ -527,10 +486,8 @@ public class Manager : MonoBehaviour
 
         float startTime = Time.time;
 
-        while (!IsDroneAtPosition(targetPosition))
-        {
-            if (Time.time - startTime > navigationTimeout)
-            {
+        while (!IsDroneAtPosition(targetPosition)) {
+            if (Time.time - startTime > navigationTimeout) {
                 moveToPointPublisher.ClearTarget();
 
                 Debug.LogError("Direct movement to " + stageName + " timed out.");
@@ -553,8 +510,7 @@ public class Manager : MonoBehaviour
     // POSITION CHECK
     // ============================================================
 
-    private bool IsDroneAtPosition(Vector3 targetPosition)
-    {
+    private bool IsDroneAtPosition(Vector3 targetPosition) {
         Vector2 droneHorizontal = new Vector2(drone.position.x, drone.position.z);
 
         Vector2 targetHorizontal = new Vector2(targetPosition.x, targetPosition.z);
@@ -571,8 +527,7 @@ public class Manager : MonoBehaviour
     // PICKUP-ZONE ALIGNMENT
     // ============================================================
 
-    private Vector3 GetDronePositionForPickup(Vector3 desiredPickupZonePosition)
-    {
+    private Vector3 GetDronePositionForPickup(Vector3 desiredPickupZonePosition) {
         Vector3 pickupZoneOffset = pickupZone.transform.position - drone.position;
 
         return
@@ -583,14 +538,11 @@ public class Manager : MonoBehaviour
     // DROP ZONE LOOKUP
     // ============================================================
 
-    private DropZone FindDropZone(PackageType packageType)
-    {
-        foreach (Transform child in dropZonesParent.transform)
-        {
+    private DropZone FindDropZone(PackageType packageType) {
+        foreach (Transform child in dropZonesParent.transform) {
             DropZone dropZone = child.GetComponent<DropZone>();
 
-            if (dropZone != null && dropZone.packageType == packageType)
-            {
+            if (dropZone != null && dropZone.packageType == packageType) {
                 return dropZone;
             }
         }
@@ -602,52 +554,44 @@ public class Manager : MonoBehaviour
     // VALIDATION
     // ============================================================
 
-    private bool ValidateReferences()
-    {
-        if (packagesParent == null)
-        {
+    private bool ValidateReferences() {
+        if (packagesParent == null) {
             Debug.LogError("Packages Parent is not assigned.");
 
             return false;
         }
 
-        if (dropZonesParent == null)
-        {
+        if (dropZonesParent == null) {
             Debug.LogError("Drop Zones Parent is not assigned.");
 
             return false;
         }
 
-        if (drone == null)
-        {
+        if (drone == null) {
             Debug.LogError("Drone is not assigned.");
 
             return false;
         }
 
-        if (moveToPointPublisher == null)
-        {
+        if (moveToPointPublisher == null) {
             Debug.LogError("Move To Point Publisher is not assigned.");
 
             return false;
         }
 
-        if (pickupZone == null)
-        {
+        if (pickupZone == null) {
             Debug.LogError("Pickup Zone is not assigned.");
 
             return false;
         }
 
-        if (aStarGoalPublisher == null)
-        {
+        if (aStarGoalPublisher == null) {
             Debug.LogError("A Star Goal Publisher is missing.");
 
             return false;
         }
 
-        if (pathDoneSubscriber == null)
-        {
+        if (pathDoneSubscriber == null) {
             Debug.LogError("Path Done Subscriber is missing.");
 
             return false;

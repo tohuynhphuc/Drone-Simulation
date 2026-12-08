@@ -1,7 +1,6 @@
 using UnityEngine;
 
-public class WarehouseMapGenerator : MonoBehaviour
-{
+public class WarehouseMapGenerator : MonoBehaviour {
     [Header("Map")]
     public Vector2 mapSize = new Vector2(100f, 100f);
     public float cellSize = 0.5f;
@@ -31,14 +30,12 @@ public class WarehouseMapGenerator : MonoBehaviour
 
     public Vector3 MapOrigin => transform.position - new Vector3(mapSize.x / 2f, 0f, mapSize.y / 2f);
 
-    private void Start()
-    {
+    private void Start() {
         GenerateMap();
     }
 
     [ContextMenu("Generate Map")]
-    public void GenerateMap()
-    {
+    public void GenerateMap() {
         gridWidth = Mathf.CeilToInt(mapSize.x / cellSize);
 
         gridHeight = Mathf.CeilToInt(mapSize.y / cellSize);
@@ -51,10 +48,8 @@ public class WarehouseMapGenerator : MonoBehaviour
         // DETECT STATIC OBSTACLES
         // ========================================================
 
-        for (int x = 0; x < gridWidth; x++)
-        {
-            for (int z = 0; z < gridHeight; z++)
-            {
+        for (int x = 0; x < gridWidth; x++) {
+            for (int z = 0; z < gridHeight; z++) {
                 Vector3 cellCenter = new Vector3(origin.x + (x + 0.5f) * cellSize, transform.position.y
                         + flightAltitude, origin.z + (z + 0.5f) * cellSize);
 
@@ -79,12 +74,9 @@ public class WarehouseMapGenerator : MonoBehaviour
 
         int occupiedCount = 0;
 
-        for (int x = 0; x < gridWidth; x++)
-        {
-            for (int z = 0; z < gridHeight; z++)
-            {
-                if (occupiedGrid[x, z])
-                {
+        for (int x = 0; x < gridWidth; x++) {
+            for (int z = 0; z < gridHeight; z++) {
+                if (occupiedGrid[x, z]) {
                     occupiedCount++;
                 }
             }
@@ -97,10 +89,8 @@ public class WarehouseMapGenerator : MonoBehaviour
     // OBSTACLE INFLATION
     // ============================================================
 
-    private void InflateObstacles()
-    {
-        if (safetyMargin <= 0f)
-        {
+    private void InflateObstacles() {
+        if (safetyMargin <= 0f) {
             return;
         }
 
@@ -108,22 +98,16 @@ public class WarehouseMapGenerator : MonoBehaviour
 
         bool[,] original = (bool[,])occupiedGrid.Clone();
 
-        for (int x = 0; x < gridWidth; x++)
-        {
-            for (int z = 0; z < gridHeight; z++)
-            {
-                if (!original[x, z])
-                {
+        for (int x = 0; x < gridWidth; x++) {
+            for (int z = 0; z < gridHeight; z++) {
+                if (!original[x, z]) {
                     continue;
                 }
 
-                for (int dx = -radiusCells; dx <= radiusCells; dx++)
-                {
-                    for (int dz = -radiusCells; dz <= radiusCells; dz++)
-                    {
+                for (int dx = -radiusCells; dx <= radiusCells; dx++) {
+                    for (int dz = -radiusCells; dz <= radiusCells; dz++) {
                         // Circular safety region
-                        if (dx * dx + dz * dz > radiusCells * radiusCells)
-                        {
+                        if (dx * dx + dz * dz > radiusCells * radiusCells) {
                             continue;
                         }
 
@@ -131,8 +115,7 @@ public class WarehouseMapGenerator : MonoBehaviour
 
                         int nz = z + dz;
 
-                        if (nx >= 0 && nx < gridWidth && nz >= 0 && nz < gridHeight)
-                        {
+                        if (nx >= 0 && nx < gridWidth && nz >= 0 && nz < gridHeight) {
                             occupiedGrid[nx, nz] = true;
                         }
                     }
@@ -145,8 +128,7 @@ public class WarehouseMapGenerator : MonoBehaviour
     // GRID -> WORLD
     // ============================================================
 
-    public Vector3 GridToWorld(int x, int z)
-    {
+    public Vector3 GridToWorld(int x, int z) {
         Vector3 origin = MapOrigin;
 
         return new Vector3(origin.x + (x + 0.5f) * cellSize, transform.position.y + flightAltitude, origin.z
@@ -157,8 +139,7 @@ public class WarehouseMapGenerator : MonoBehaviour
     // WORLD -> GRID
     // ============================================================
 
-    public bool WorldToGrid(Vector3 worldPosition, out int x, out int z)
-    {
+    public bool WorldToGrid(Vector3 worldPosition, out int x, out int z) {
         Vector3 origin = MapOrigin;
 
         x = Mathf.FloorToInt((worldPosition.x - origin.x) / cellSize);
@@ -173,15 +154,12 @@ public class WarehouseMapGenerator : MonoBehaviour
     // OCCUPANCY CHECK
     // ============================================================
 
-    public bool IsOccupied(int x, int z)
-    {
-        if (occupiedGrid == null)
-        {
+    public bool IsOccupied(int x, int z) {
+        if (occupiedGrid == null) {
             return true;
         }
 
-        if (x < 0 || x >= gridWidth || z < 0 || z >= gridHeight)
-        {
+        if (x < 0 || x >= gridWidth || z < 0 || z >= gridHeight) {
             return true;
         }
 
@@ -192,14 +170,12 @@ public class WarehouseMapGenerator : MonoBehaviour
     // UNITY DEBUG VISUALIZATION
     // ============================================================
 
-    private void OnDrawGizmos()
-    {
+    private void OnDrawGizmos() {
         // --------------------------------------------------------
         // MAP OUTLINE
         // --------------------------------------------------------
 
-        if (drawMapOutline)
-        {
+        if (drawMapOutline) {
             Gizmos.color = Color.yellow;
 
             Vector3 center = new Vector3(transform.position.x, transform.position.y + flightAltitude,
@@ -208,8 +184,7 @@ public class WarehouseMapGenerator : MonoBehaviour
             Gizmos.DrawWireCube(center, new Vector3(mapSize.x, scanHeight, mapSize.y));
         }
 
-        if (occupiedGrid == null)
-        {
+        if (occupiedGrid == null) {
             return;
         }
 
@@ -217,21 +192,17 @@ public class WarehouseMapGenerator : MonoBehaviour
         // GRID CELLS
         // --------------------------------------------------------
 
-        for (int x = 0; x < gridWidth; x++)
-        {
-            for (int z = 0; z < gridHeight; z++)
-            {
+        for (int x = 0; x < gridWidth; x++) {
+            for (int z = 0; z < gridHeight; z++) {
                 bool occupied = occupiedGrid[x, z];
 
                 // Hide occupied/red cells
-                if (occupied && !drawOccupiedCells)
-                {
+                if (occupied && !drawOccupiedCells) {
                     continue;
                 }
 
                 // Hide free/green cells
-                if (!occupied && !drawFreeCells)
-                {
+                if (!occupied && !drawFreeCells) {
                     continue;
                 }
 

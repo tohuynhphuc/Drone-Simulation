@@ -4,8 +4,7 @@ using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
 [RequireComponent(typeof(LineRenderer))]
-public class AStarPathVisualizer : MonoBehaviour
-{
+public class AStarPathVisualizer : MonoBehaviour {
     [Header("ROS")]
     [SerializeField] private string pathTopic = "/drone/astar_path";
 
@@ -17,8 +16,7 @@ public class AStarPathVisualizer : MonoBehaviour
     private ROSConnection ros;
     private LineRenderer lineRenderer;
 
-    private void Start()
-    {
+    private void Start() {
         lineRenderer = GetComponent<LineRenderer>();
 
         ConfigureLineRenderer();
@@ -30,8 +28,7 @@ public class AStarPathVisualizer : MonoBehaviour
         Debug.Log("A* Path Visualizer subscribed to " + pathTopic);
     }
 
-    private void ConfigureLineRenderer()
-    {
+    private void ConfigureLineRenderer() {
         lineRenderer.useWorldSpace = true;
 
         lineRenderer.startWidth = lineWidth;
@@ -45,10 +42,8 @@ public class AStarPathVisualizer : MonoBehaviour
         lineRenderer.numCapVertices = 3;
     }
 
-    private void PathCallback(PathMsg msg)
-    {
-        if (msg == null || msg.poses == null || msg.poses.Length == 0)
-        {
+    private void PathCallback(PathMsg msg) {
+        if (msg == null || msg.poses == null || msg.poses.Length == 0) {
             ClearPath();
 
             return;
@@ -56,8 +51,7 @@ public class AStarPathVisualizer : MonoBehaviour
 
         lineRenderer.positionCount = msg.poses.Length;
 
-        for (int i = 0; i < msg.poses.Length; i++)
-        {
+        for (int i = 0; i < msg.poses.Length; i++) {
             Vector3 unityPosition = msg.poses[i]
                     .pose
                     .position
@@ -73,8 +67,7 @@ public class AStarPathVisualizer : MonoBehaviour
         Debug.Log("Displayed A* path with " + msg.poses.Length + " points.");
     }
 
-    public void ClearPath()
-    {
+    public void ClearPath() {
         lineRenderer.positionCount = 0;
     }
 }

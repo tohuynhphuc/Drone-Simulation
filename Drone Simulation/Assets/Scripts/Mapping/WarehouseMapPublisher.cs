@@ -3,15 +3,13 @@ using Unity.Robotics.ROSTCPConnector;
 using RosMessageTypes.Nav;
 
 [RequireComponent(typeof(WarehouseMapGenerator))]
-public class WarehouseMapPublisher : MonoBehaviour
-{
+public class WarehouseMapPublisher : MonoBehaviour {
     public string topicName = "/map";
 
     private ROSConnection ros;
     private WarehouseMapGenerator mapGenerator;
 
-    void Start()
-	{
+    void Start() {
 	    mapGenerator = GetComponent<WarehouseMapGenerator>();
 
 	    ros = ROSConnection.GetOrCreateInstance();
@@ -24,13 +22,11 @@ public class WarehouseMapPublisher : MonoBehaviour
 	}
 
     [ContextMenu("Publish Map")]
-    public void PublishMap()
-    {
+    public void PublishMap() {
         if (mapGenerator == null)
             mapGenerator = GetComponent<WarehouseMapGenerator>();
 
-        if (mapGenerator.OccupiedGrid == null)
-        {
+        if (mapGenerator.OccupiedGrid == null) {
             Debug.LogWarning("No occupancy grid exists.");
             return;
         }
@@ -57,10 +53,8 @@ public class WarehouseMapPublisher : MonoBehaviour
 
         sbyte[] data = new sbyte[rosWidth * rosHeight];
 
-        for (int unityX = 0; unityX < mapGenerator.GridWidth; unityX++)
-        {
-            for (int unityZ = 0; unityZ < mapGenerator.GridHeight; unityZ++)
-            {
+        for (int unityX = 0; unityX < mapGenerator.GridWidth; unityX++) {
+            for (int unityZ = 0; unityZ < mapGenerator.GridHeight; unityZ++) {
                 int rosX = unityZ;
 
                 // Unity +X becomes ROS -Y

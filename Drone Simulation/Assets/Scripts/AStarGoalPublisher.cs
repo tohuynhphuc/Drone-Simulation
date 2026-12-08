@@ -3,21 +3,18 @@ using Unity.Robotics.ROSTCPConnector;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
-public class AStarGoalPublisher : MonoBehaviour
-{
+public class AStarGoalPublisher : MonoBehaviour {
     [SerializeField] private string topicName = "/drone/nav_goal";
 
     private ROSConnection ros;
 
-    private void Start()
-    {
+    private void Start() {
         ros = ROSConnection.GetOrCreateInstance();
 
         ros.RegisterPublisher<PoseStampedMsg>(topicName);
     }
 
-    public void PublishGoal(Vector3 unityPosition)
-    {
+    public void PublishGoal(Vector3 unityPosition) {
         PoseStampedMsg message = new PoseStampedMsg();
 
         message.header.frame_id = "map";
