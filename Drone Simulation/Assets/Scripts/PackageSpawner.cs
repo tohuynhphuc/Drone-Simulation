@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 
 public class PackageSpawner : MonoBehaviour {
+
     [SerializeField] private float halfWidth = 5f;
     [SerializeField] private float halfLength = 5f;
     [SerializeField] private float halfHeight = 1f;
