@@ -31,19 +31,8 @@ public class DropZone : MonoBehaviour {
     }
 
     private void SetColor() {
-        Color color = GetColorFromPackageType(packageType);
+        Color color = Pickupable.GetColorFromPackageType(packageType);
         meshRenderer.material.color = new Color(color.r, color.g, color.b, 0.2f);
-    }
-
-    private Color GetColorFromPackageType(PackageType type) {
-        switch (type) {
-            case PackageType.RED: return Color.red;
-            case PackageType.GREEN: return Color.green;
-            case PackageType.BLUE: return Color.blue;
-            case PackageType.PINK: return new Color(1, 0, 0.9f);
-            case PackageType.YELLOW: return Color.yellow;
-        }
-        return Color.cyan;
     }
 
     public PackageType GetPackageType() {

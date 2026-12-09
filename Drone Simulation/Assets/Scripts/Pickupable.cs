@@ -4,8 +4,8 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 
 public class Pickupable : MonoBehaviour {
-    [SerializeField] public PackageType packageType;
 
+    [SerializeField] public PackageType packageType;
     [SerializeField] private MeshRenderer meshRenderer;
 
     private void Start() {
@@ -25,7 +25,7 @@ public class Pickupable : MonoBehaviour {
         meshRenderer.material.color = GetColorFromPackageType(packageType);
     }
 
-    private Color GetColorFromPackageType(PackageType type) {
+    public static Color GetColorFromPackageType(PackageType type) {
         switch (type) {
             case PackageType.RED: return Color.red;
             case PackageType.GREEN: return Color.green;

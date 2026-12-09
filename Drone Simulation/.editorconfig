@@ -1,0 +1,31 @@
+root = true
+
+[*.cs]
+
+# Indentation
+indent_style = space
+indent_size = 4
+tab_width = 4
+
+# Java-style braces (K&R)
+csharp_new_line_before_open_brace = none
+csharp_new_line_before_else = false
+csharp_new_line_before_catch = false
+csharp_new_line_before_finally = false
+
+# Compact formatting
+csharp_preserve_single_line_statements = true
+csharp_preserve_single_line_blocks = true
+csharp_new_line_before_members_in_object_initializers = false
+csharp_new_line_before_members_in_anonymous_types = false
+
+# Spacing
+csharp_space_after_comma = true
+csharp_space_before_comma = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_between_method_call_name_and_opening_parenthesis = false
+csharp_space_around_binary_operators = before_and_after
+
+# General
+trim_trailing_whitespace = true
+insert_final_newline = true

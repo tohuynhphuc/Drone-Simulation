@@ -35,7 +35,7 @@ public class Manager : MonoBehaviour {
 
     [SerializeField] private MoveToPointPublisher moveToPointPublisher;
 
-    [SerializeField] private DronePickupZone pickupZone;
+    [SerializeField] private DronePickupZone dronePickupZone;
 
     // ============================================================
     // A*
@@ -238,7 +238,7 @@ public class Manager : MonoBehaviour {
         // Keep correcting position until the actual target
         // enters the actual PickupZone trigger.
 
-        while (!pickupZone.IsObjectInRange(targetPickupable)) {
+        while (!dronePickupZone.IsObjectInRange(targetPickupable)) {
             if (targetPackage == null) {
                 moveToPointPublisher.ClearTarget();
 
@@ -284,15 +284,15 @@ public class Manager : MonoBehaviour {
         // 3. PICKUP
         // ========================================================
 
-        bool pickedUp = pickupZone.Pickup(targetPickupable);
+        bool pickedUp = dronePickupZone.Pickup(targetPickupable);
 
-        if (!pickedUp || pickupZone.CarriedObject == null) {
+        if (!pickedUp || dronePickupZone.CarriedObject == null) {
             Debug.LogError("Pickup failed even though target " + "entered PickupZone.");
 
             yield break;
         }
 
-        Pickupable carriedPackage = pickupZone.CarriedObject;
+        Pickupable carriedPackage = dronePickupZone.CarriedObject;
 
         GameObject actualPackage = carriedPackage.gameObject;
 
@@ -311,7 +311,7 @@ public class Manager : MonoBehaviour {
         if (dropZone == null) {
             Debug.LogError("No matching drop zone for " + carriedPackage.packageType);
 
-            pickupZone.Drop();
+            dronePickupZone.Drop();
 
             yield break;
         }
@@ -369,7 +369,7 @@ public class Manager : MonoBehaviour {
 
         Debug.Log("Dropping package...");
 
-        pickupZone.Drop();
+        dronePickupZone.Drop();
 
         Debug.Log("===== DELIVERY SUCCESS =====");
 
@@ -528,7 +528,7 @@ public class Manager : MonoBehaviour {
     // ============================================================
 
     private Vector3 GetDronePositionForPickup(Vector3 desiredPickupZonePosition) {
-        Vector3 pickupZoneOffset = pickupZone.transform.position - drone.position;
+        Vector3 pickupZoneOffset = dronePickupZone.transform.position - drone.position;
 
         return
             desiredPickupZonePosition - pickupZoneOffset;
@@ -579,7 +579,7 @@ public class Manager : MonoBehaviour {
             return false;
         }
 
-        if (pickupZone == null) {
+        if (dronePickupZone == null) {
             Debug.LogError("Pickup Zone is not assigned.");
 
             return false;
