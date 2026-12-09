@@ -11,7 +11,15 @@ public class PackageSpawner : MonoBehaviour {
     [Header("Spawn Settings")]
     [SerializeField] public int numberOfSpawns = 40;
     [SerializeField] private Pickupable packagePrefab;
+    /// <summary>
+    /// Delay time between each package spawn.
+    /// </summary>
+    [SerializeField] private float delayTime = 0.2f;
 
+    /// <summary>
+    /// Only these types of packages are allowed to spawn, due to some drop zones being out of reach
+    /// for the current implementation.
+    /// </summary>
     private readonly PackageType[] allowedPackageTypes = {
         PackageType.RED, PackageType.GREEN, PackageType.BLUE, PackageType.PINK
     };
@@ -20,6 +28,10 @@ public class PackageSpawner : MonoBehaviour {
         StartCoroutine(SpawnPackages());
     }
 
+    /// <summary>
+    /// The coroutine for spawning packages one by one.
+    /// </summary>
+    /// <returns></returns>
     private IEnumerator SpawnPackages() {
         Vector3 originalPosition = transform.position;
 
@@ -34,7 +46,7 @@ public class PackageSpawner : MonoBehaviour {
             PackageType randomType = allowedPackageTypes[Random.Range(0, allowedPackageTypes.Length)];
             package.GetComponent<Pickupable>().SetPackagingType(randomType);
 
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(delayTime);
         }
     }
 }

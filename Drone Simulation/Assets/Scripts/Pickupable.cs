@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
+[RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
 public class Pickupable : MonoBehaviour {
 
     [SerializeField] public PackageType packageType;
@@ -25,6 +26,11 @@ public class Pickupable : MonoBehaviour {
         meshRenderer.material.color = GetColorFromPackageType(packageType);
     }
 
+    /// <summary>
+    /// Return the correct Color for the package type.
+    /// </summary>
+    /// <param name="type">The package type</param>
+    /// <returns>The corresponding color</returns>
     public static Color GetColorFromPackageType(PackageType type) {
         switch (type) {
             case PackageType.RED: return Color.red;

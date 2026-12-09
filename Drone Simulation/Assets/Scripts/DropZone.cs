@@ -11,12 +11,14 @@ public class DropZone : MonoBehaviour {
         SetColor();
     }
 
+    /// <summary>
+    /// Called when an object enters the drop zone. Determines if the object is a pickupable box of
+    /// the correct type. Currently only prints the result.
+    /// </summary>
+    /// <param name="other">The object</param>
     private void OnTriggerEnter(Collider other) {
         Pickupable box = other.GetComponent<Pickupable>();
-
-        if (box == null) {
-            return;
-        }
+        if (box == null) return;
 
         if (box.GetPackageType() == packageType) {
             Debug.Log("Correct box!");

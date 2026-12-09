@@ -36,13 +36,14 @@ public class DronePickupZone : MonoBehaviour {
     }
 
     public bool IsObjectInRange(Pickupable target) {
-        if (target == null) {
-            return false;
-        }
-
         return objectsInPickupZone.Contains(target);
     }
 
+    /// <summary>
+    /// Finds the nearest pickupable object and picks it up.
+    /// </summary>
+    /// <returns>True if the object is picked up, false if nothing is able to be picked up.
+    /// </returns>
     public bool Pickup() {
         Pickupable closestObject = null;
         float closestDistance = float.MaxValue;
@@ -60,53 +61,42 @@ public class DronePickupZone : MonoBehaviour {
             }
         }
 
-        if (closestObject == null) {
-            Debug.Log("No object close enough to pick up.");
-
-            return false;
-        }
-
         return Pickup(closestObject);
     }
 
+    /// <summary>
+    /// Picks up a pickupable object.
+    /// </summary>
+    /// <param name="target">The pickupable object</param>
+    /// <returns>True if the object is picked up; False if the target is not a pickupable object or
+    /// null, the drone is already carrying something, or the target is too far.</returns>
     public bool Pickup(Pickupable target) {
         if (target == null) {
             Debug.LogWarning("Pickup target is null.");
-
             return false;
         }
 
         if (carriedObject != null) {
             Debug.LogWarning("Drone is already carrying a package.");
-
             return false;
         }
 
         if (!objectsInPickupZone.Contains(target)) {
             Debug.LogWarning("Target package is not inside pickup zone: " + target.name);
-
             return false;
         }
 
         carriedObject = target;
-
         objectsInPickupZone.Remove(target);
-
         Rigidbody objectBody = carriedObject.GetComponent<Rigidbody>();
-
         carriedCollider = carriedObject.GetComponent<BoxCollider>();
 
-        if (objectBody != null) {
-            objectBody.velocity = Vector3.zero;
-            objectBody.angularVelocity = Vector3.zero;
-            objectBody.useGravity = false;
-            objectBody.isKinematic = true;
-        }
+        objectBody.velocity = Vector3.zero;
+        objectBody.angularVelocity = Vector3.zero;
+        objectBody.useGravity = false;
+        objectBody.isKinematic = true;
 
-        if (carriedCollider != null) {
-            carriedCollider.enabled = false;
-        }
-
+        carriedCollider.enabled = false;
         carriedObject.transform.SetParent(transform);
         carriedObject.transform.localPosition = Vector3.zero;
         carriedObject.transform.localRotation = Quaternion.identity;
@@ -115,6 +105,9 @@ public class DronePickupZone : MonoBehaviour {
         return true;
     }
 
+    /// <summary>
+    /// If the drone is holding an object, drops it.
+    /// </summary>
     public void Drop() {
         if (carriedObject == null) {
             return;
@@ -123,19 +116,10 @@ public class DronePickupZone : MonoBehaviour {
         Rigidbody objectBody = carriedObject.GetComponent<Rigidbody>();
         carriedObject.transform.SetParent(null);
 
-        if (carriedCollider != null) {
-            carriedCollider.enabled = true;
-        }
-
-        if (objectBody != null) {
-            objectBody.isKinematic = false;
-
-            objectBody.useGravity = true;
-
-            if (droneBody != null) {
-                objectBody.velocity = droneBody.velocity;
-            }
-        }
+        carriedCollider.enabled = true;
+        objectBody.isKinematic = false;
+        objectBody.useGravity = true;
+        objectBody.velocity = droneBody.velocity;
 
         Debug.Log("Dropped: " + carriedObject.name);
 
@@ -144,8 +128,8 @@ public class DronePickupZone : MonoBehaviour {
     }
 
     /// <summary>
-    /// Called when an object enters the pickup zone. If the other object
-    /// is a pickupable object, add it to the list of pickupable objects.
+    /// Called when an object enters the pickup zone. If the other object is a pickupable object,
+    /// add it to the list of pickupable objects.
     /// </summary>
     /// <param name="other">The other object</param>
     private void OnTriggerEnter(Collider other) {
@@ -158,13 +142,12 @@ public class DronePickupZone : MonoBehaviour {
     }
 
     /// <summary>
-    /// Called when an object leaves the pickup zone. If the other object is a pickupable object, remove it from the list of pickupable objects.
+    /// Called when an object leaves the pickup zone. If the other object is a pickupable object,
+    /// remove it from the list of pickupable objects.
     /// </summary>
     /// <param name="other">The other object</param>
     private void OnTriggerExit(Collider other) {
         Pickupable pickupObject = other.GetComponentInParent<Pickupable>();
-        if (pickupObject == null) return;
-
         objectsInPickupZone.Remove(pickupObject);
     }
 

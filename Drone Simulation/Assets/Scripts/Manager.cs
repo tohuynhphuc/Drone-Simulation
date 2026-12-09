@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using UnityEngine.Serialization;
 using UnityEngine;
 
 public class Manager : MonoBehaviour {
@@ -35,6 +36,7 @@ public class Manager : MonoBehaviour {
 
     [SerializeField] private MoveToPointPublisher moveToPointPublisher;
 
+    [FormerlySerializedAs("pickupZone")]
     [SerializeField] private DronePickupZone dronePickupZone;
 
     // ============================================================
