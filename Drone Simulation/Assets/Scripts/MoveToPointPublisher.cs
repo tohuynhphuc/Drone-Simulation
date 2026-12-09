@@ -3,7 +3,12 @@ using Unity.Robotics.ROSTCPConnector;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
+// <chatgpt>
+/// <summary>
+/// Publishes the drone's current pose and direct position goals to ROS in the FLU coordinate frame.
+/// </summary>
 public class MoveToPointPublisher : MonoBehaviour {
+    // </chatgpt>
     [Header("ROS Topics")]
     [SerializeField] private string goalTopic = "/drone/goal";
     [SerializeField] private string poseTopic = "/drone/pose";
@@ -30,7 +35,12 @@ public class MoveToPointPublisher : MonoBehaviour {
         InitializeROS();
     }
 
+    // <chatgpt>
+    /// <summary>
+    /// Registers the pose and goal publishers once, when the Manager exists and ROS is enabled.
+    /// </summary>
     private void InitializeROS() {
+        // </chatgpt>
         if (initialized || Manager.Instance == null || !Manager.Instance.UseROS) {
             return;
         }
@@ -46,7 +56,12 @@ public class MoveToPointPublisher : MonoBehaviour {
         Debug.Log("MoveToPointPublisher initialized");
     }
 
+    // <chatgpt>
+    /// <summary>
+    /// Publishes the pose and any persistent direct goal at their configured maximum rates.
+    /// </summary>
     private void Update() {
+        // </chatgpt>
         if (Manager.Instance == null || !Manager.Instance.UseROS) {
             return;
         }
@@ -87,7 +102,12 @@ public class MoveToPointPublisher : MonoBehaviour {
     // POSE
     // ============================================================
 
+    // <chatgpt>
+    /// <summary>
+    /// Converts the drone's Unity position and orientation to ROS FLU and publishes them in the map frame.
+    /// </summary>
     private void PublishPose() {
+        // </chatgpt>
         if (drone == null) {
             return;
         }
@@ -95,6 +115,11 @@ public class MoveToPointPublisher : MonoBehaviour {
         PoseStampedMsg message = new PoseStampedMsg();
 
         message.header.frame_id = "map";
+        // <chatgpt>
+        // Review: the header timestamp is not populated. Current position control uses
+        // the pose values, but consumers needing time synchronization or pose freshness
+        // will need a consistent ROS timestamp.
+        // </chatgpt>
 
         message.pose.position = drone.position.To<FLU>();
 
@@ -107,7 +132,13 @@ public class MoveToPointPublisher : MonoBehaviour {
     // ONE-SHOT GOAL
     // ============================================================
 
+    // <chatgpt>
+    /// <summary>
+    /// Publishes a single position goal after converting it from Unity coordinates to ROS FLU.
+    /// </summary>
+    /// <param name="targetPosition">Desired position in Unity world coordinates.</param>
     public void PublishGoal(Vector3 targetPosition) {
+        // </chatgpt>
         InitializeROS();
 
         if (!initialized) {
@@ -126,7 +157,13 @@ public class MoveToPointPublisher : MonoBehaviour {
     // ClearTarget() is called.
     // ============================================================
 
+    // <chatgpt>
+    /// <summary>
+    /// Stores a goal, publishes it immediately and continues publishing it until ClearTarget is called.
+    /// </summary>
+    /// <param name="position">Desired position in Unity world coordinates.</param>
     public void SetFixedGoal(Vector3 position) {
+        // </chatgpt>
         fixedGoal = position;
 
         hasFixedGoal = true;
@@ -139,11 +176,25 @@ public class MoveToPointPublisher : MonoBehaviour {
     // CLEAR ALL GOALS
     // ============================================================
 
+    // <chatgpt>
+    /// <summary>
+    /// Stops this component from repeatedly publishing its current direct goal.
+    /// Does not cancel a goal already received by the ROS point controller.
+    /// </summary>
     public void ClearTarget() {
+        // </chatgpt>
+        // <chatgpt>
+        // Review: move_to_point.py retains its last goal until arrival or replacement.
+        // Actual cancellation requires an explicit ROS-side protocol; leave that change
+        // for the navigation review.
+        // </chatgpt>
         hasFixedGoal = false;
     }
 
-    public bool HasFixedGoal() {
-        return hasFixedGoal;
-    }
+    // <chatgpt>
+    // No current callers in the project's custom C# scripts. Proposed removal:
+    // public bool HasFixedGoal() {
+    //     return hasFixedGoal;
+    // }
+    // </chatgpt>
 }
