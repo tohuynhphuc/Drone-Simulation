@@ -40,9 +40,8 @@ class AStarPlanner:
         )
 
         rospy.loginfo(
-            "A* planner started. clearance=%.2fm simplify=%s",
-            self.clearance_m,
-            self.enable_simplification,
+            "A* planner started. clearance=" + format(self.clearance_m, ".2f")
+            + "m simplify=" + str(self.enable_simplification)
         )
 
     def map_callback(self, msg):
@@ -91,16 +90,18 @@ class AStarPlanner:
 
         if start_grid_pos != original_start:
             rospy.logwarn(
-                "A*: start moved from %s to safe cell %s.",
-                original_start,
-                start_grid_pos,
+                "A*: start moved from " + str(original_start)
+                + " to safe cell " + str(start_grid_pos) + "."
             )
         if goal_grid_pos != original_goal:
             rospy.logwarn(
-                "A*: goal moved from %s to safe cell %s.", original_goal, goal_grid_pos
+                "A*: goal moved from " + str(original_goal)
+                + " to safe cell " + str(goal_grid_pos) + "."
             )
 
-        rospy.loginfo("A*: planning from %s to %s.", start_grid_pos, goal_grid_pos)
+        rospy.loginfo(
+            "A*: planning from " + str(start_grid_pos) + " to " + str(goal_grid_pos) + "."
+        )
 
         # Run A*
         path_grid = self.plan(start_grid_pos, goal_grid_pos)
@@ -115,9 +116,8 @@ class AStarPlanner:
 
         self.publish_path(final_path)
         rospy.loginfo(
-            "A*: raw=%d waypoints -> final=%d waypoints.",
-            len(path_world),
-            len(final_path),
+            "A*: raw=" + str(len(path_world))
+            + " waypoints -> final=" + str(len(final_path)) + " waypoints."
         )
 
     def build_safe_grid(self):
@@ -181,11 +181,9 @@ class AStarPlanner:
         blocked_count = sum(1 for value in inflated if value)
 
         rospy.loginfo(
-            "A*: safety grid ready. " "clearance=%.2fm (%d cells), " "blocked=%d/%d.",
-            self.clearance_m,
-            clearance_cells,
-            blocked_count,
-            width * height,
+            "A*: safety grid ready. clearance=" + format(self.clearance_m, ".2f")
+            + "m (" + str(clearance_cells) + " cells), blocked="
+            + str(blocked_count) + "/" + str(width * height) + "."
         )
 
     # ---------------------------------------------------------
