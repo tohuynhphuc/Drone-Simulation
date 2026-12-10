@@ -9,56 +9,44 @@ from nav_msgs.msg import OccupancyGrid, Path
 
 
 class AStarPlanner:
+
     def __init__(self):
         self.map_msg = None
         self.pose_msg = None
-
-        # Grid after adding extra planner-side clearance.
         self.safe_grid = None
-
-        # Occupancy >= this value is considered blocked.
         self.max_occupancy = rospy.get_param("~max_occupancy", 50)
-
-        # Usually unknown space should NOT be traversable.
         self.unknown_is_free = rospy.get_param("~unknown_is_free", False)
-
-        # Extra clearance around obstacles.
-        #
-        # Your Unity map already has some safety inflation,
-        # so start with 0.5 m here.
         self.clearance_m = rospy.get_param("~clearance_m", 0.25)
-
-        # Whether to reduce the raw A* path into fewer,
-        # longer straight segments.
         self.enable_simplification = rospy.get_param("~simplify_path", True)
-
-        # Height used only for the published Path visualization.
         self.cruise_altitude = rospy.get_param("~cruise_altitude", 2.0)
 
-        # ROS subscribers
-        self.map_sub = rospy.Subscriber("/map", OccupancyGrid, self.map_callback, queue_size=1)
+        self.map_sub = rospy.Subscriber(
+            "/map", OccupancyGrid, self.map_callback, queue_size=1
+        )
+        self.pose_sub = rospy.Subscriber(
+            "/drone/pose", PoseStamped, self.pose_callback, queue_size=1
+        )
+        self.goal_sub = rospy.Subscriber(
+            "/move_base_simple/goal", PoseStamped, self.goal_callback, queue_size=1
+        )
+        self.nav_goal_sub = rospy.Subscriber(
+            "/drone/nav_goal",
+            PoseStamped,
+            self.goal_callback,
+            queue_size=1,
+        )
+        self.path_pub = rospy.Publisher(
+            "/drone/astar_path", Path, queue_size=1, latch=True
+        )
 
-        self.pose_sub = rospy.Subscriber("/drone/pose", PoseStamped, self.pose_callback, queue_size=1)
-
-        self.goal_sub = rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.goal_callback, queue_size=1)
-
-        self.nav_goal_sub = rospy.Subscriber("/drone/nav_goal", PoseStamped, self.goal_callback, queue_size=1,)
-
-        # Only publish the planned path.
-        # path_follower.py is responsible for following it.
-        self.path_pub = rospy.Publisher("/drone/astar_path", Path, queue_size=1, latch=True)
-
-        rospy.loginfo("A* planner started. clearance=%.2fm simplify=%s", self.clearance_m, self.enable_simplification,)
-
-    # ---------------------------------------------------------
-    # ROS callbacks
-    # ---------------------------------------------------------
+        rospy.loginfo(
+            "A* planner started. clearance=%.2fm simplify=%s",
+            self.clearance_m,
+            self.enable_simplification,
+        )
 
     def map_callback(self, msg):
         self.map_msg = msg
-
-        # Whenever Unity sends a new map, rebuild the
-        # safe navigation grid.
         self.build_safe_grid()
 
     def pose_callback(self, msg):
@@ -68,79 +56,69 @@ class AStarPlanner:
         if self.map_msg is None:
             rospy.logwarn("A*: waiting for /map.")
             return
-
         if self.safe_grid is None:
             rospy.logwarn("A*: safety grid is not ready.")
             return
-
         if self.pose_msg is None:
             rospy.logwarn("A*: waiting for /drone/pose.")
             return
 
-        # Current drone position in ROS map coordinates.
-        start_world = (self.pose_msg.pose.position.x, self.pose_msg.pose.position.y)
+        start_world_pos = (self.pose_msg.pose.position.x, self.pose_msg.pose.position.y)
+        goal_world_pos = (msg.pose.position.x, msg.pose.position.y)
 
-        # Goal selected in RViz or later supplied automatically.
-        goal_world = (msg.pose.position.x, msg.pose.position.y)
+        start_grid_pos = self.world_to_grid(*start_world_pos)
+        goal_grid_pos = self.world_to_grid(*goal_world_pos)
 
-        start_grid = self.world_to_grid(*start_world)
-        goal_grid = self.world_to_grid(*goal_world)
-
-        if start_grid is None:
+        if start_grid_pos is None:
             rospy.logwarn("A*: drone position is outside the map.")
             return
-
-        if goal_grid is None:
+        if goal_grid_pos is None:
             rospy.logwarn("A*: requested goal is outside the map.")
             return
 
-        original_start = start_grid
-        original_goal = goal_grid
+        original_start = start_grid_pos
+        original_goal = goal_grid_pos
 
-        # If the start/goal is too close to an obstacle,
-        # move it to the nearest safe navigation cell.
-        start_grid = self.find_nearest_safe_cell(start_grid)
-        goal_grid = self.find_nearest_safe_cell(goal_grid)
+        start_grid_pos = self.find_nearest_safe_cell(start_grid_pos)
+        goal_grid_pos = self.find_nearest_safe_cell(goal_grid_pos)
 
-        if start_grid is None:
+        if start_grid_pos is None:
             rospy.logwarn("A*: unable to find a safe start cell.")
             return
-
-        if goal_grid is None:
+        if goal_grid_pos is None:
             rospy.logwarn("A*: unable to find a safe goal cell.")
             return
 
-        if start_grid != original_start:
-            rospy.logwarn("A*: start moved from %s to safe cell %s.", original_start, start_grid)
+        if start_grid_pos != original_start:
+            rospy.logwarn(
+                "A*: start moved from %s to safe cell %s.",
+                original_start,
+                start_grid_pos,
+            )
+        if goal_grid_pos != original_goal:
+            rospy.logwarn(
+                "A*: goal moved from %s to safe cell %s.", original_goal, goal_grid_pos
+            )
 
-        if goal_grid != original_goal:
-            rospy.logwarn("A*: goal moved from %s to safe cell %s.", original_goal, goal_grid)
-
-        rospy.loginfo("A*: planning from %s to %s.", start_grid, goal_grid)
+        rospy.loginfo("A*: planning from %s to %s.", start_grid_pos, goal_grid_pos)
 
         # Run A*
-        grid_path = self.plan(start_grid, goal_grid)
-
-        if not grid_path:
+        path_grid = self.plan(start_grid_pos, goal_grid_pos)
+        if not path_grid:
             rospy.logwarn("A*: no safe path found.")
             return
 
-        # Convert grid cells to ROS world coordinates.
-        raw_world_path = [self.grid_to_world(x, y) for x, y in grid_path]
-
-        # Safely simplify the route.
-        if self.enable_simplification:
-            final_path = self.simplify_path(raw_world_path)
-        else:
-            final_path = raw_world_path
+        path_world = [self.grid_to_world(x, y) for x, y in path_grid]
+        final_path = (
+            self.simplify_path(path_world) if self.enable_simplification else path_world
+        )
 
         self.publish_path(final_path)
-
-        rospy.loginfo("A*: raw=%d waypoints -> final=%d waypoints.", len(raw_world_path), len(final_path),)
-
-    # ---------------------------------------------------------
-    # Create safe grid / obstacle inflation
-    # ---------------------------------------------------------
+        rospy.loginfo(
+            "A*: raw=%d waypoints -> final=%d waypoints.",
+            len(path_world),
+            len(final_path),
+        )
 
     def build_safe_grid(self):
         if self.map_msg is None:
@@ -202,8 +180,13 @@ class AStarPlanner:
 
         blocked_count = sum(1 for value in inflated if value)
 
-        rospy.loginfo("A*: safety grid ready. " "clearance=%.2fm (%d cells), " "blocked=%d/%d.", self.clearance_m,
-            clearance_cells, blocked_count, width * height,)
+        rospy.loginfo(
+            "A*: safety grid ready. " "clearance=%.2fm (%d cells), " "blocked=%d/%d.",
+            self.clearance_m,
+            clearance_cells,
+            blocked_count,
+            width * height,
+        )
 
     # ---------------------------------------------------------
     # A*
@@ -211,13 +194,10 @@ class AStarPlanner:
 
     def plan(self, start, goal):
         open_set = []
-
         heapq.heappush(open_set, (self.heuristic(start, goal), 0.0, start))
 
         came_from = {}
-
         g_score = {start: 0.0}
-
         closed_set = set()
 
         while open_set:
@@ -251,8 +231,16 @@ class AStarPlanner:
     def neighbors(self, cell):
         x, y = cell
 
-        directions = [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0), (-1, -1, math.sqrt(2.0)),
-            (-1, 1, math.sqrt(2.0)), (1, -1, math.sqrt(2.0)), (1, 1, math.sqrt(2.0)),]
+        directions = [
+            (-1, 0, 1.0),
+            (1, 0, 1.0),
+            (0, -1, 1.0),
+            (0, 1, 1.0),
+            (-1, -1, math.sqrt(2.0)),
+            (-1, 1, math.sqrt(2.0)),
+            (1, -1, math.sqrt(2.0)),
+            (1, 1, math.sqrt(2.0)),
+        ]
 
         for dx, dy, cost in directions:
             nx = x + dx
@@ -285,20 +273,14 @@ class AStarPlanner:
 
         return path
 
-    # ---------------------------------------------------------
-    # Grid / world conversions
-    # ---------------------------------------------------------
-
     def world_to_grid(self, x, y):
         info = self.map_msg.info
 
         grid_x = int(math.floor((x - info.origin.position.x) / info.resolution))
-
         grid_y = int(math.floor((y - info.origin.position.y) / info.resolution))
 
         if grid_x < 0 or grid_x >= info.width:
             return None
-
         if grid_y < 0 or grid_y >= info.height:
             return None
 
@@ -307,12 +289,10 @@ class AStarPlanner:
     def grid_to_world(self, x, y):
         info = self.map_msg.info
 
-        return (info.origin.position.x + (x + 0.5) * info.resolution,
-            info.origin.position.y + (y + 0.5) * info.resolution,)
-
-    # ---------------------------------------------------------
-    # Safety checks
-    # ---------------------------------------------------------
+        return (
+            info.origin.position.x + (x + 0.5) * info.resolution,
+            info.origin.position.y + (y + 0.5) * info.resolution,
+        )
 
     def is_safe_grid(self, x, y):
         if self.safe_grid is None:
@@ -348,7 +328,6 @@ class AStarPlanner:
 
             if candidates:
                 candidates.sort(key=lambda item: item[0])
-
                 return candidates[0][1]
 
         return None
@@ -376,14 +355,12 @@ class AStarPlanner:
             ratio = float(i) / float(samples)
 
             x = start[0] + ratio * dx
-
             y = start[1] + ratio * dy
 
             cell = self.world_to_grid(x, y)
 
             if cell is None:
                 return False
-
             if not self.is_safe_grid(*cell):
                 return False
 
@@ -395,7 +372,6 @@ class AStarPlanner:
                 if px != cx and py != cy:
                     if not self.is_safe_grid(cx, py):
                         return False
-
                     if not self.is_safe_grid(px, cy):
                         return False
 
@@ -408,46 +384,32 @@ class AStarPlanner:
             return path
 
         simplified = [path[0]]
-
         anchor_index = 0
 
         while anchor_index < len(path) - 1:
-            # Start by attempting to connect directly
-            # to the destination.
+            # Start by attempting to connect directly to the destination.
             candidate_index = len(path) - 1
-
             while candidate_index > anchor_index + 1:
                 if self.segment_is_safe(path[anchor_index], path[candidate_index]):
                     break
-
                 candidate_index -= 1
-
             simplified.append(path[candidate_index])
-
             anchor_index = candidate_index
 
         return simplified
 
-    # ---------------------------------------------------------
-    # Publish path
-    # ---------------------------------------------------------
-
     def publish_path(self, path):
         msg = Path()
-
         msg.header.stamp = rospy.Time.now()
-
         msg.header.frame_id = self.map_msg.header.frame_id or "map"
 
         for x, y in path:
             pose = PoseStamped()
 
             pose.header = msg.header
-
             pose.pose.position.x = x
             pose.pose.position.y = y
             pose.pose.position.z = self.cruise_altitude
-
             pose.pose.orientation.w = 1.0
 
             msg.poses.append(pose)
@@ -457,7 +419,5 @@ class AStarPlanner:
 
 if __name__ == "__main__":
     rospy.init_node("astar_planner")
-
     AStarPlanner()
-
     rospy.spin()
