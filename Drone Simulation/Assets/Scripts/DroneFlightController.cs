@@ -2,12 +2,7 @@ using RosMessageTypes.Geometry;
 using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 
-// <chatgpt>
-/// <summary>
-/// Converts normalized movement commands into attitude changes and thrust using Unity physics.
-/// </summary>
 public class DroneFlightController : MonoBehaviour {
-    // </chatgpt>
 
     [SerializeField] private string topicName = "/drone/cmd_vel";
 
@@ -43,18 +38,13 @@ public class DroneFlightController : MonoBehaviour {
     private float targetYaw;
     private float lastCommandTime;
 
-    // <chatgpt>
-    /// <summary>
-    /// Initializes the root articulation body, mass, damping, heading and optional ROS subscription.
-    /// </summary>
     private void Start() {
-        // </chatgpt>
         body = GetComponent<ArticulationBody>();
         if (!body.isRoot) {
             Debug.LogError("DroneFlightController must be attached to the root ArticulationBody!");
         }
 
-        calculateTotalMass();
+        CalculateTotalMass();
 
         body.linearDamping = linearDamping;
         body.angularDamping = angularDamping;
@@ -70,15 +60,10 @@ public class DroneFlightController : MonoBehaviour {
         lastCommandTime = -999f;
     }
 
-    // <chatgpt>
-    // Naming suggestion: CalculateTotalMass would follow the other method names.
-    // </chatgpt>
-    // <chatgpt>
     /// <summary>
-    /// Sums the masses of the drone's articulation bodies for thrust calculations.
+    /// Calculate total mass of drone from all drone parts.
     /// </summary>
-    private void calculateTotalMass() {
-        // </chatgpt>
+    private void CalculateTotalMass() {
         ArticulationBody[] bodies = transform.root.GetComponentsInChildren<ArticulationBody>();
 
         totalMass = 0f;
@@ -87,50 +72,34 @@ public class DroneFlightController : MonoBehaviour {
         }
     }
 
-    // <chatgpt>
     /// <summary>
-    /// Stores the latest normalized movement command and refreshes its timeout.
+    /// Receives the latest twist command and stores it.<br/>TODO: Should I check latest time before
+    /// saving?
     /// </summary>
-    /// <param name="message">Body-relative FLU movement and yaw commands, not SI velocities.</param>
+    /// <param name="message">Twist message</param>
     public void ReceiveCommand(TwistMsg message) {
-        // </chatgpt>
         command = message;
         lastCommandTime = Time.time;
     }
 
-    // <chatgpt>
-    /// <summary>
-    /// Clamps fresh commands to [-1, 1] and updates the drone's attitude and thrust.
-    /// Expired commands request zero speed and zero yaw rate; physics control remains active.
-    /// </summary>
     private void FixedUpdate() {
-        // </chatgpt>
         float forwardCommand = 0f;
         float sidewaysCommand = 0f;
         float verticalCommand = 0f;
         float yawCommand = 0f;
 
         if (Time.time - lastCommandTime <= commandTimeout) {
-            forwardCommand = Mathf.Clamp((float) command.linear.x, -1f, 1f);
-            sidewaysCommand = Mathf.Clamp((float) command.linear.y, -1f, 1f);
-            verticalCommand = Mathf.Clamp((float) command.linear.z, -1f, 1f);
-            yawCommand = Mathf.Clamp((float) -command.angular.z, -1f, 1f);
+            forwardCommand = Mathf.Clamp((float)command.linear.x, -1f, 1f);
+            sidewaysCommand = Mathf.Clamp((float)command.linear.y, -1f, 1f);
+            verticalCommand = Mathf.Clamp((float)command.linear.z, -1f, 1f);
+            yawCommand = Mathf.Clamp((float)-command.angular.z, -1f, 1f);
         }
 
         ControlRotation(forwardCommand, sidewaysCommand, yawCommand);
         ControlThrust(verticalCommand);
     }
 
-    // <chatgpt>
-    /// <summary>
-    /// Uses the local horizontal velocity error to determine the desired pitch and roll.
-    /// Integrates the yaw command and interpolates the root toward the desired orientation.
-    /// </summary>
-    /// <param name="forwardCommand">Normalized forward movement command.</param>
-    /// <param name="sidewaysCommand">Normalized leftward movement command.</param>
-    /// <param name="yawCommand">Normalized yaw command in Unity rotation convention.</param>
     private void ControlRotation(float forwardCommand, float sidewaysCommand, float yawCommand) {
-        // </chatgpt>
         float targetForwardSpeed = forwardCommand * maxHorizontalSpeed;
         float targetLeftSpeed = sidewaysCommand * maxHorizontalSpeed;
 
@@ -153,27 +122,20 @@ public class DroneFlightController : MonoBehaviour {
         body.TeleportRoot(transform.position, newRotation);
 
         /*
-         * We are directly controlling attitude, so don't allow
-         * leftover angular physics to fight against us.
+         * We are directly controlling attitude, so don't allow leftover angular physics to fight
+         * against us.
          */
         body.angularVelocity = Vector3.zero;
     }
 
-    // <chatgpt>
     /// <summary>
-    /// Applies thrust to counter gravity and correct the vertical velocity error.
-    /// Tilting the drone also gives the thrust a horizontal component.
+    /// Applies thrust to counter gravity and correct the vertical velocity error. Tilting the drone
+    /// also gives the thrust a horizontal component.
     /// </summary>
     /// <param name="verticalCommand">Normalized upward movement command.</param>
     private void ControlThrust(float verticalCommand) {
-        // </chatgpt>
         float targetVerticalSpeed = verticalCommand * maxVerticalSpeed;
 
-        // <chatgpt>
-        // Review: this protection only runs when a downward speed is requested.
-        // Existing downward velocity with a zero or upward command is not covered.
-        // Test before changing the collision or thrust behavior.
-        // </chatgpt>
         if (targetVerticalSpeed < 0f && CargoIsNearGround()) {
             targetVerticalSpeed = 0f;
 
@@ -188,16 +150,12 @@ public class DroneFlightController : MonoBehaviour {
         float verticalError = targetVerticalSpeed - body.velocity.y;
         float weight = totalMass * Physics.gravity.magnitude;
 
-        /*
-         * When the drone tilts, transform.up is no longer completely
-         * vertical, so increase total thrust to compensate.
-         */
+        // When the drone tilts, transform.up is no longer completely vertical, so increase total
+        // thrust to compensate.
+
         // 1 when they match (upright), 0 when orthogonal (sideway)
         float verticalRatio = Vector3.Dot(transform.up, Vector3.up);
-        // <chatgpt>
-        // The lower bound avoids an excessively large hover force near a horizontal attitude.
-        // It does not enforce a 60-degree tilt limit; pitch and roll are clamped separately.
-        // </chatgpt>
+        // drone can only tilt by 60deg
         verticalRatio = Mathf.Clamp(verticalRatio, 0.4f, 1f);
 
         float hoverForce = weight / verticalRatio;
@@ -208,34 +166,27 @@ public class DroneFlightController : MonoBehaviour {
         /*
          * Thrust always points out the top of the drone.
          *
-         * When the drone tilts, this naturally creates horizontal
-         * movement.
+         * When the drone tilts, this naturally creates horizontal movement.
          */
         body.AddForce(transform.up * totalThrust);
     }
 
-    // <chatgpt>
     /// <summary>
-    /// Checks for non-drone colliders overlapping the carried box or within its downward clearance.
-    /// The disabled cargo collider is used as a geometric proxy; this is not general obstacle avoidance.
+    /// Checks for objects overlapping the carried box or within its downward clearance.
     /// </summary>
-    /// <returns>True if an obstacle overlaps the cargo or is detected immediately below it.</returns>
+    /// <returns>True if an obstacle overlaps the cargo or is detected immediately below
+    /// it.</returns>
     private bool CargoIsNearGround() {
-        // </chatgpt>
-        if (pickupZone == null || !pickupZone.IsCarrying) {
+        if (pickupZone == null || !pickupZone.IsCarrying)
             return false;
-        }
 
         BoxCollider proxy = pickupZone.CarriedCollider;
 
-        if (proxy == null) {
+        if (proxy == null)
             return false;
-        }
 
         Vector3 center = proxy.transform.TransformPoint(proxy.center);
-
         Vector3 halfExtents = Vector3.Scale(proxy.size * 0.5f, AbsVector(proxy.transform.lossyScale));
-
         Collider[] overlaps = Physics.OverlapBox(center, halfExtents, proxy.transform.rotation, ~0,
             QueryTriggerInteraction.Ignore);
 
@@ -243,7 +194,6 @@ public class DroneFlightController : MonoBehaviour {
             if (ShouldIgnoreCargoCollision(collider)) {
                 continue;
             }
-
             return true;
         }
 
@@ -261,14 +211,12 @@ public class DroneFlightController : MonoBehaviour {
         return false;
     }
 
-    // <chatgpt>
     /// <summary>
     /// Filters missing colliders and colliders belonging to the drone hierarchy.
     /// </summary>
     /// <param name="collider">The collider returned by an overlap or box cast.</param>
     /// <returns>True if the collider should not obstruct cargo movement.</returns>
     private bool ShouldIgnoreCargoCollision(Collider collider) {
-        // </chatgpt>
         if (collider == null) {
             return true;
         }
@@ -277,24 +225,10 @@ public class DroneFlightController : MonoBehaviour {
             return true;
         }
 
-        // <chatgpt>
-        // Redundant while DronePickupZone parents the carried object to the drone.
-        // The preceding root hierarchy check already excludes its colliders.
-        // if (pickupZone.CarriedObject != null && collider.transform.IsChildOf(pickupZone.CarriedObject.transform)) {
-        //     return true;
-        // }
-        // </chatgpt>
-
         return false;
     }
 
-    // <chatgpt>
-    /// <summary>
-    /// Returns the absolute value of each component, so scaled collider extents remain nonnegative.
-    /// </summary>
-    /// <param name="value">The vector to convert.</param>
     private Vector3 AbsVector(Vector3 value) {
-        // </chatgpt>
         return new Vector3(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
     }
 }
