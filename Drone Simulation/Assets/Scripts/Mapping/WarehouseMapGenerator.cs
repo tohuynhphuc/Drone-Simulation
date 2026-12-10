@@ -1,6 +1,7 @@
 using UnityEngine;
 
 public class WarehouseMapGenerator : MonoBehaviour {
+
     [Header("Map")]
     public Vector2 mapSize = new Vector2(100f, 100f);
     public float cellSize = 0.5f;
@@ -34,182 +35,159 @@ public class WarehouseMapGenerator : MonoBehaviour {
         GenerateMap();
     }
 
+    /// <summary>
+    /// Generates the occupancy grid and expands obstacles by the safety margin.
+    /// </summary>
     [ContextMenu("Generate Map")]
     public void GenerateMap() {
         gridWidth = Mathf.CeilToInt(mapSize.x / cellSize);
-
         gridHeight = Mathf.CeilToInt(mapSize.y / cellSize);
 
         occupiedGrid = new bool[gridWidth, gridHeight];
 
-        Vector3 origin = MapOrigin;
-
-        // ========================================================
-        // DETECT STATIC OBSTACLES
-        // ========================================================
-
-        for (int x = 0; x < gridWidth; x++) {
-            for (int z = 0; z < gridHeight; z++) {
-                Vector3 cellCenter = new Vector3(origin.x + (x + 0.5f) * cellSize, transform.position.y
-                        + flightAltitude, origin.z + (z + 0.5f) * cellSize);
-
-                Vector3 halfExtents = new Vector3(cellSize * 0.45f, scanHeight / 2f, cellSize * 0.45f);
-
-                bool occupied = Physics.CheckBox(cellCenter, halfExtents, Quaternion.identity, obstacleMask,
-                        QueryTriggerInteraction.Ignore);
-
-                occupiedGrid[x, z] = occupied;
-            }
-        }
-
-        // ========================================================
-        // SAFETY MARGIN
-        // ========================================================
-
+        ScanObstacles();
         InflateObstacles();
 
-        // ========================================================
-        // DEBUG COUNT
-        // ========================================================
+        Debug.Log($"Map generated: {gridWidth} x {gridHeight}, " +
+            $"occupied after safety margin: {CountOccupiedCells()}");
+    }
 
-        int occupiedCount = 0;
+    /// <summary>
+    /// Scans each grid cell for obstacles at the configured flight altitude.
+    /// </summary>
+    private void ScanObstacles() {
+        Vector3 halfExtents = new Vector3(cellSize * 0.45f, scanHeight / 2f, cellSize * 0.45f);
 
         for (int x = 0; x < gridWidth; x++) {
             for (int z = 0; z < gridHeight; z++) {
-                if (occupiedGrid[x, z]) {
-                    occupiedCount++;
-                }
+                occupiedGrid[x, z] = Physics.CheckBox(
+                    GridToWorld(x, z), halfExtents, Quaternion.identity,
+                    obstacleMask, QueryTriggerInteraction.Ignore);
             }
         }
-
-        Debug.Log($"Map generated: {gridWidth} x {gridHeight}, " + $"occupied after safety margin: {occupiedCount}");
     }
 
-    // ============================================================
-    // OBSTACLE INFLATION
-    // ============================================================
+    private int CountOccupiedCells() {
+        int occupiedCount = 0;
 
-    private void InflateObstacles() {
-        if (safetyMargin <= 0f) {
-            return;
+        foreach (bool occupied in occupiedGrid) {
+            if (occupied) occupiedCount++;
         }
 
-        int radiusCells = Mathf.CeilToInt(safetyMargin / cellSize);
+        return occupiedCount;
+    }
 
+    /// <summary>
+    /// Expands all original occupied cells by the configured safety margin.
+    /// </summary>
+    private void InflateObstacles() {
+        if (safetyMargin <= 0f) return;
+
+        int safetyMarginRadiusInCells = Mathf.CeilToInt(safetyMargin / cellSize);
         bool[,] original = (bool[,])occupiedGrid.Clone();
 
         for (int x = 0; x < gridWidth; x++) {
             for (int z = 0; z < gridHeight; z++) {
-                if (!original[x, z]) {
-                    continue;
-                }
-
-                for (int dx = -radiusCells; dx <= radiusCells; dx++) {
-                    for (int dz = -radiusCells; dz <= radiusCells; dz++) {
-                        // Circular safety region
-                        if (dx * dx + dz * dz > radiusCells * radiusCells) {
-                            continue;
-                        }
-
-                        int nx = x + dx;
-
-                        int nz = z + dz;
-
-                        if (nx >= 0 && nx < gridWidth && nz >= 0 && nz < gridHeight) {
-                            occupiedGrid[nx, nz] = true;
-                        }
-                    }
+                if (original[x, z]) {
+                    InflateObstacle(x, z, safetyMarginRadiusInCells);
                 }
             }
         }
     }
 
-    // ============================================================
-    // GRID -> WORLD
-    // ============================================================
+    /// <summary>
+    /// Marks cells within a circular safety region around an obstacle as occupied.
+    /// </summary>
+    private void InflateObstacle(int x, int z, int safetyRadius) {
+        for (int dx = -safetyRadius; dx <= safetyRadius; dx++) {
+            for (int dz = -safetyRadius; dz <= safetyRadius; dz++) {
+                // Skip cells outside of safety radius
+                if (dx * dx + dz * dz > safetyRadius * safetyRadius)
+                    continue;
 
+                int nx = x + dx;
+                int nz = z + dz;
+
+                if (IsInsideGrid(nx, nz)) {
+                    occupiedGrid[nx, nz] = true;
+                }
+            }
+        }
+    }
+
+    private bool IsInsideGrid(int x, int z) {
+        return x >= 0 && x < gridWidth && z >= 0 && z < gridHeight;
+    }
+
+    /// <summary>
+    /// Converts grid coordinates to the world position of the cell center at the configured flight
+    /// altitude.
+    /// </summary>
     public Vector3 GridToWorld(int x, int z) {
         Vector3 origin = MapOrigin;
 
-        return new Vector3(origin.x + (x + 0.5f) * cellSize, transform.position.y + flightAltitude, origin.z
-            + (z + 0.5f) * cellSize);
+        return new Vector3(
+            origin.x + (x + 0.5f) * cellSize,
+            transform.position.y + flightAltitude,
+            origin.z + (z + 0.5f) * cellSize);
     }
 
-    // ============================================================
-    // WORLD -> GRID
-    // ============================================================
-
+    /// <summary>
+    /// Converts a world position to grid coordinates.
+    /// </summary>
+    /// <returns>True if the resulting coordinates are inside the grid.</returns>
     public bool WorldToGrid(Vector3 worldPosition, out int x, out int z) {
         Vector3 origin = MapOrigin;
 
         x = Mathf.FloorToInt((worldPosition.x - origin.x) / cellSize);
-
         z = Mathf.FloorToInt((worldPosition.z - origin.z) / cellSize);
 
-        return
-            x >= 0 && x < gridWidth && z >= 0 && z < gridHeight;
+        return IsInsideGrid(x, z);
     }
 
-    // ============================================================
-    // OCCUPANCY CHECK
-    // ============================================================
-
+    /// <summary>
+    /// Checks whether a cell is occupied. Invalid coordinates and an uninitialized grid are treated
+    /// as occupied.
+    /// </summary>
     public bool IsOccupied(int x, int z) {
-        if (occupiedGrid == null) {
-            return true;
-        }
-
-        if (x < 0 || x >= gridWidth || z < 0 || z >= gridHeight) {
+        if (occupiedGrid == null || !IsInsideGrid(x, z)) {
             return true;
         }
 
         return occupiedGrid[x, z];
     }
 
-    // ============================================================
-    // UNITY DEBUG VISUALIZATION
-    // ============================================================
-
     private void OnDrawGizmos() {
-        // --------------------------------------------------------
-        // MAP OUTLINE
-        // --------------------------------------------------------
+        if (drawMapOutline) DrawMapOutline();
+        if (occupiedGrid != null) DrawGridCells();
+    }
 
-        if (drawMapOutline) {
-            Gizmos.color = Color.yellow;
+    private void DrawMapOutline() {
+        Gizmos.color = Color.yellow;
 
-            Vector3 center = new Vector3(transform.position.x, transform.position.y + flightAltitude,
-                    transform.position.z);
+        Vector3 center = new Vector3(
+            transform.position.x,
+            transform.position.y + flightAltitude,
+            transform.position.z);
 
-            Gizmos.DrawWireCube(center, new Vector3(mapSize.x, scanHeight, mapSize.y));
-        }
+        Gizmos.DrawWireCube(center,
+            new Vector3(mapSize.x, scanHeight, mapSize.y));
+    }
 
-        if (occupiedGrid == null) {
-            return;
-        }
-
-        // --------------------------------------------------------
-        // GRID CELLS
-        // --------------------------------------------------------
+    private void DrawGridCells() {
+        Vector3 size = new Vector3(cellSize * 0.9f, 0.05f, cellSize * 0.9f);
 
         for (int x = 0; x < gridWidth; x++) {
             for (int z = 0; z < gridHeight; z++) {
                 bool occupied = occupiedGrid[x, z];
 
-                // Hide occupied/red cells
-                if (occupied && !drawOccupiedCells) {
-                    continue;
-                }
-
-                // Hide free/green cells
-                if (!occupied && !drawFreeCells) {
-                    continue;
-                }
+                if (occupied && !drawOccupiedCells) continue;
+                if (!occupied && !drawFreeCells) continue;
 
                 Gizmos.color = occupied ? new Color(1f, 0f, 0f, 0.6f) : new Color(0f, 1f, 0f, 0.12f);
-
-                Gizmos.DrawCube(GridToWorld(x, z), new Vector3(cellSize * 0.9f, 0.05f, cellSize * 0.9f));
+                Gizmos.DrawCube(GridToWorld(x, z), size);
             }
         }
     }
+
 }

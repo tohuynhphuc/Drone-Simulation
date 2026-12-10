@@ -34,12 +34,11 @@ public class MoveToPointPublisher : MonoBehaviour {
     /// Registers the pose and goal publishers.
     /// </summary>
     private void InitializeROS() {
-        if (isRosConnectionInitialized) return;
-
         if (Manager.Instance == null || !Manager.Instance.UseROS) {
             isRosConnectionInitialized = false;
             return;
         }
+        if (isRosConnectionInitialized) return;
 
         ros = ROSConnection.GetOrCreateInstance();
 
