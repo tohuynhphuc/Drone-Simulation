@@ -2,7 +2,8 @@ using RosMessageTypes.Geometry;
 using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 
-public class DroneFlightController : MonoBehaviour {
+public class DroneFlightController : MonoBehaviour
+{
 
     [SerializeField] private string topicName = "/drone/cmd_vel";
 
@@ -38,9 +39,11 @@ public class DroneFlightController : MonoBehaviour {
     private float targetYaw;
     private float lastCommandTime;
 
-    private void Start() {
+    private void Start()
+    {
         body = GetComponent<ArticulationBody>();
-        if (!body.isRoot) {
+        if (!body.isRoot)
+        {
             Debug.LogError("DroneFlightController must be attached to the root ArticulationBody!");
         }
 
@@ -51,7 +54,8 @@ public class DroneFlightController : MonoBehaviour {
 
         targetYaw = transform.eulerAngles.y;
 
-        if (Manager.Instance.UseROS) {
+        if (Manager.Instance.ModeROS != ROSConfiguration.MANUAL_LOCAL)
+        {
             ros = ROSConnection.GetOrCreateInstance();
             ros.Subscribe<TwistMsg>(topicName, ReceiveCommand);
         }
@@ -63,11 +67,13 @@ public class DroneFlightController : MonoBehaviour {
     /// <summary>
     /// Calculate total mass of drone from all drone parts.
     /// </summary>
-    private void CalculateTotalMass() {
+    private void CalculateTotalMass()
+    {
         ArticulationBody[] bodies = transform.root.GetComponentsInChildren<ArticulationBody>();
 
         totalMass = 0f;
-        foreach (ArticulationBody part in bodies) {
+        foreach (ArticulationBody part in bodies)
+        {
             totalMass += part.mass;
         }
     }
@@ -77,18 +83,21 @@ public class DroneFlightController : MonoBehaviour {
     /// saving?
     /// </summary>
     /// <param name="message">Twist message</param>
-    public void ReceiveCommand(TwistMsg message) {
+    public void ReceiveCommand(TwistMsg message)
+    {
         command = message;
         lastCommandTime = Time.time;
     }
 
-    private void FixedUpdate() {
+    private void FixedUpdate()
+    {
         float forwardCommand = 0f;
         float sidewaysCommand = 0f;
         float verticalCommand = 0f;
         float yawCommand = 0f;
 
-        if (Time.time - lastCommandTime <= commandTimeout) {
+        if (Time.time - lastCommandTime <= commandTimeout)
+        {
             forwardCommand = Mathf.Clamp((float)command.linear.x, -1f, 1f);
             sidewaysCommand = Mathf.Clamp((float)command.linear.y, -1f, 1f);
             verticalCommand = Mathf.Clamp((float)command.linear.z, -1f, 1f);
@@ -99,7 +108,8 @@ public class DroneFlightController : MonoBehaviour {
         ControlThrust(verticalCommand);
     }
 
-    private void ControlRotation(float forwardCommand, float sidewaysCommand, float yawCommand) {
+    private void ControlRotation(float forwardCommand, float sidewaysCommand, float yawCommand)
+    {
         float targetForwardSpeed = forwardCommand * maxHorizontalSpeed;
         float targetLeftSpeed = sidewaysCommand * maxHorizontalSpeed;
 
@@ -133,15 +143,18 @@ public class DroneFlightController : MonoBehaviour {
     /// also gives the thrust a horizontal component.
     /// </summary>
     /// <param name="verticalCommand">Normalized upward movement command.</param>
-    private void ControlThrust(float verticalCommand) {
+    private void ControlThrust(float verticalCommand)
+    {
         float targetVerticalSpeed = verticalCommand * maxVerticalSpeed;
 
-        if (targetVerticalSpeed < 0f && CargoIsNearGround()) {
+        if (targetVerticalSpeed < 0f && CargoIsNearGround())
+        {
             targetVerticalSpeed = 0f;
 
             Vector3 velocity = body.velocity;
 
-            if (velocity.y < 0f) {
+            if (velocity.y < 0f)
+            {
                 velocity.y = 0f;
                 body.velocity = velocity;
             }
@@ -176,7 +189,8 @@ public class DroneFlightController : MonoBehaviour {
     /// </summary>
     /// <returns>True if an obstacle overlaps the cargo or is detected immediately below
     /// it.</returns>
-    private bool CargoIsNearGround() {
+    private bool CargoIsNearGround()
+    {
         if (pickupZone == null || !pickupZone.IsCarrying)
             return false;
 
@@ -190,8 +204,10 @@ public class DroneFlightController : MonoBehaviour {
         Collider[] overlaps = Physics.OverlapBox(center, halfExtents, proxy.transform.rotation, ~0,
             QueryTriggerInteraction.Ignore);
 
-        foreach (Collider collider in overlaps) {
-            if (ShouldIgnoreCargoCollision(collider)) {
+        foreach (Collider collider in overlaps)
+        {
+            if (ShouldIgnoreCargoCollision(collider))
+            {
                 continue;
             }
             return true;
@@ -200,8 +216,10 @@ public class DroneFlightController : MonoBehaviour {
         RaycastHit[] hits = Physics.BoxCastAll(center, halfExtents, Vector3.down, proxy.transform.rotation,
             cargoGroundClearance, ~0, QueryTriggerInteraction.Ignore);
 
-        foreach (RaycastHit hit in hits) {
-            if (ShouldIgnoreCargoCollision(hit.collider)) {
+        foreach (RaycastHit hit in hits)
+        {
+            if (ShouldIgnoreCargoCollision(hit.collider))
+            {
                 continue;
             }
 
@@ -216,19 +234,23 @@ public class DroneFlightController : MonoBehaviour {
     /// </summary>
     /// <param name="collider">The collider returned by an overlap or box cast.</param>
     /// <returns>True if the collider should not obstruct cargo movement.</returns>
-    private bool ShouldIgnoreCargoCollision(Collider collider) {
-        if (collider == null) {
+    private bool ShouldIgnoreCargoCollision(Collider collider)
+    {
+        if (collider == null)
+        {
             return true;
         }
 
-        if (collider.transform.IsChildOf(transform.root)) {
+        if (collider.transform.IsChildOf(transform.root))
+        {
             return true;
         }
 
         return false;
     }
 
-    private Vector3 AbsVector(Vector3 value) {
+    private Vector3 AbsVector(Vector3 value)
+    {
         return new Vector3(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
     }
 }

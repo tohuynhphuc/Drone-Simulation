@@ -3,7 +3,8 @@ using Unity.Robotics.ROSTCPConnector;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
-public class MoveToPointPublisher : MonoBehaviour {
+public class MoveToPointPublisher : MonoBehaviour
+{
 
     [Header("ROS Topics")]
     [SerializeField] private string goalTopic = "/drone/goal";
@@ -26,15 +27,18 @@ public class MoveToPointPublisher : MonoBehaviour {
     private bool hasFixedGoal = false;
     private Vector3 fixedGoal;
 
-    private void Start() {
+    private void Start()
+    {
         InitializeROS();
     }
 
     /// <summary>
     /// Registers the pose and goal publishers.
     /// </summary>
-    private void InitializeROS() {
-        if (Manager.Instance == null || !Manager.Instance.UseROS) {
+    private void InitializeROS()
+    {
+        if (Manager.Instance == null || Manager.Instance.ModeROS == ROSConfiguration.MANUAL_LOCAL)
+        {
             isRosConnectionInitialized = false;
             return;
         }
@@ -52,18 +56,22 @@ public class MoveToPointPublisher : MonoBehaviour {
     /// <summary>
     /// Publishes the pose and the persistent direct goal (if any) at the configured maximum rates.
     /// </summary>
-    private void Update() {
+    private void Update()
+    {
         InitializeROS();
         if (!isRosConnectionInitialized) return;
 
-        if (Time.time >= nextPosePublishTime) {
+        if (Time.time >= nextPosePublishTime)
+        {
             PublishPose();
             nextPosePublishTime = Time.time + 1f / posePublishRate;
         }
 
-        if (Time.time >= nextGoalPublishTime) {
+        if (Time.time >= nextGoalPublishTime)
+        {
             // New persistent fixed-position system.
-            if (hasFixedGoal) {
+            if (hasFixedGoal)
+            {
                 PublishGoal(fixedGoal);
                 nextGoalPublishTime = Time.time + 1f / goalPublishRate;
             }
@@ -73,7 +81,8 @@ public class MoveToPointPublisher : MonoBehaviour {
     /// <summary>
     /// Publishes the drone's current position and orientation in the map frame.
     /// </summary>
-    private void PublishPose() {
+    private void PublishPose()
+    {
         if (drone == null) return;
 
         PoseStampedMsg message = new PoseStampedMsg();
@@ -89,7 +98,8 @@ public class MoveToPointPublisher : MonoBehaviour {
     /// Publishes a position goal to ROS.
     /// </summary>
     /// <param name="targetPosition">Desired target position.</param>
-    public void PublishGoal(Vector3 targetPosition) {
+    public void PublishGoal(Vector3 targetPosition)
+    {
         InitializeROS();
         if (!isRosConnectionInitialized) return;
 
@@ -101,7 +111,8 @@ public class MoveToPointPublisher : MonoBehaviour {
     /// Stores a goal and publishes it immediately.
     /// </summary>
     /// <param name="position">Desired position.</param>
-    public void SetFixedGoal(Vector3 position) {
+    public void SetFixedGoal(Vector3 position)
+    {
         fixedGoal = position;
         hasFixedGoal = true;
         PublishGoal(fixedGoal);
@@ -111,7 +122,8 @@ public class MoveToPointPublisher : MonoBehaviour {
     /// Stops this component from repeatedly publishing its current direct goal. Does not cancel a
     /// goal already received by the ROS point controller.
     /// </summary>
-    public void ClearTarget() {
+    public void ClearTarget()
+    {
         hasFixedGoal = false;
     }
 

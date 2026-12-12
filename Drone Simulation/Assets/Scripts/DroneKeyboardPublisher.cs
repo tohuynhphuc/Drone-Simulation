@@ -10,7 +10,7 @@ public class DroneKeyboardPublisher : MonoBehaviour {
     private ROSConnection ros;
 
     private void Start() {
-        if (Manager.Instance.UseROS) {
+        if (Manager.Instance.ModeROS != ROSConfiguration.MANUAL_LOCAL) {
             ros = ROSConnection.GetOrCreateInstance();
             ros.RegisterPublisher<TwistMsg>(cmdKeyboardTopic);
         }
@@ -19,7 +19,7 @@ public class DroneKeyboardPublisher : MonoBehaviour {
     private void FixedUpdate() {
         TwistMsg message = GetTwistMessageFromKeyboard();
 
-        if (Manager.Instance.UseROS) {
+        if (Manager.Instance.ModeROS != ROSConfiguration.MANUAL_LOCAL) {
             ros.Publish(cmdKeyboardTopic, message);
         } else {
             controller.ReceiveCommand(message);
