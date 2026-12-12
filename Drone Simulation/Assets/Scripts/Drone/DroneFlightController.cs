@@ -1,10 +1,10 @@
 using RosMessageTypes.Geometry;
 using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
+using TMPro;
 
 public class DroneFlightController : MonoBehaviour
 {
-
 
     [Header("Horizontal Movement")]
     [SerializeField] private float maxHorizontalSpeed = 3f;
@@ -30,6 +30,11 @@ public class DroneFlightController : MonoBehaviour
     [Header("ROS")]
     [SerializeField] private float commandTimeout = 0.5f;
 
+    [Header("Flight Statistics")]
+    [SerializeField] private TMP_Text flightStatisticsLabel;
+    [SerializeField] private float stopSpeedThreshold = 0.02f;
+    [SerializeField] private float stopConfirmationTime = 0.2f;
+
     private ROSConnection ros;
     private ArticulationBody body;
     private TwistMsg command;
@@ -37,6 +42,13 @@ public class DroneFlightController : MonoBehaviour
     private float totalMass;
     private float targetYaw;
     private float lastCommandTime;
+
+    private float previousHorizontalSpeed;
+    private bool wasCommandActive;
+    private bool measuringStop;
+    private float stopStartTime;
+    private float stopCandidateTime = -1f;
+    private float lastStoppingTime = -1f;
 
     private void Start()
     {
@@ -61,6 +73,8 @@ public class DroneFlightController : MonoBehaviour
 
         command = new TwistMsg();
         lastCommandTime = -999f;
+
+        previousHorizontalSpeed = GetHorizontalSpeed();
     }
 
     /// <summary>
@@ -102,6 +116,8 @@ public class DroneFlightController : MonoBehaviour
             verticalCommand = Mathf.Clamp((float)command.linear.z, -1f, 1f);
             yawCommand = Mathf.Clamp((float)-command.angular.z, -1f, 1f);
         }
+
+        UpdateFlightStatistics(forwardCommand, sidewaysCommand, verticalCommand, yawCommand);
 
         ControlRotation(forwardCommand, sidewaysCommand, yawCommand);
         ControlThrust(verticalCommand);
@@ -177,10 +193,98 @@ public class DroneFlightController : MonoBehaviour
 
         /*
          * Thrust always points out the top of the drone.
-         *
          * When the drone tilts, this naturally creates horizontal movement.
          */
         body.AddForce(transform.up * totalThrust);
+    }
+
+    /// <summary>
+    /// Returns the drone's horizontal speed, ignoring vertical movement.
+    /// </summary>
+    private float GetHorizontalSpeed()
+    {
+        Vector3 velocity = body.velocity;
+        return new Vector2(velocity.x, velocity.z).magnitude;
+    }
+
+    /// <summary>
+    /// Measures horizontal speed, acceleration and stopping time.
+    /// </summary>
+    private void UpdateFlightStatistics(float forwardCommand, float sidewaysCommand,
+        float verticalCommand, float yawCommand)
+    {
+        float horizontalSpeed = GetHorizontalSpeed();
+        float acceleration = (horizontalSpeed - previousHorizontalSpeed) / Time.fixedDeltaTime;
+
+        previousHorizontalSpeed = horizontalSpeed;
+
+        bool commandActive = forwardCommand != 0f
+            || sidewaysCommand != 0f
+            || verticalCommand != 0f
+            || yawCommand != 0f;
+
+        UpdateStoppingTime(commandActive, horizontalSpeed);
+
+        if (flightStatisticsLabel == null)
+        {
+            return;
+        }
+
+        string stoppingTimeText = measuringStop
+            ? $"{Time.fixedTime - stopStartTime:F2} s (measuring)"
+            : "-";
+
+        string lastStoppingTimeText = lastStoppingTime >= 0f
+            ? $"{lastStoppingTime:F2} s"
+            : "-";
+
+        flightStatisticsLabel.text =
+            $"Speed: {horizontalSpeed:F2} m/s\n" +
+            $"Acceleration: {acceleration:+0.00;-0.00;0.00} m/s²\n" +
+            $"Stopping time: {stoppingTimeText}\n" +
+            $"Last stopping time: {lastStoppingTimeText}";
+    }
+
+    /// <summary>
+    /// Measures the time from releasing all movement commands until the drone stops.
+    /// </summary>
+    private void UpdateStoppingTime(bool commandActive, float horizontalSpeed)
+    {
+        if (commandActive)
+        {
+            measuringStop = false;
+            stopCandidateTime = -1f;
+        }
+        else if (wasCommandActive)
+        {
+            measuringStop = true;
+            stopStartTime = Time.fixedTime;
+            stopCandidateTime = -1f;
+        }
+
+        wasCommandActive = commandActive;
+
+        if (!measuringStop)
+        {
+            return;
+        }
+
+        if (horizontalSpeed > stopSpeedThreshold)
+        {
+            stopCandidateTime = -1f;
+            return;
+        }
+
+        if (stopCandidateTime < 0f)
+        {
+            stopCandidateTime = Time.fixedTime;
+        }
+
+        if (Time.fixedTime - stopCandidateTime >= stopConfirmationTime)
+        {
+            lastStoppingTime = stopCandidateTime - stopStartTime;
+            measuringStop = false;
+        }
     }
 
     /// <summary>
