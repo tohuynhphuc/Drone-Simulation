@@ -1,21 +1,20 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 
 import math
+import threading
+
 import rospy
 import ros_topics as topics
-
-from geometry_msgs.msg import Point, PoseStamped, Twist
+from geometry_msgs.msg import Point, Twist
+from nav_msgs.msg import Path
 from std_msgs.msg import Bool
 from tf.transformations import euler_from_quaternion
+from navigation_utils import (DroneFeedback, STOP_HORIZONTAL_TOLERANCE,
+                              STOP_VERTICAL_TOLERANCE, has_arrived, lookahead_point, xyz)
 
-STOP_HORIZONTAL_TOLERANCE = 0.12
-STOP_VERTICAL_TOLERANCE = 0.08
-# YAW_TOLERANCE = math.radians(2.0)
 
-DISTANCE_TO_SLOW_DOWN = 3
-
-# MAX_HORIZONTAL_SPEED = 0.8 MAX_VERTICAL_SPEED = 0.45 MAX_YAW_COMMAND = 0.7
-
+DISTANCE_TO_SLOW_DOWN = 3.0
+FINAL_APPROACH_DISTANCE = 1.0
 YAW_GAIN = 0.8
 VERTICAL_GAIN = 0.8
 
@@ -24,168 +23,157 @@ class MoveToPoint:
 
     def __init__(self):
         self.goal = None
-        self.pose = None
-
+        self.segment_start = None
+        self.last_segment_key = None
+        self.arrived = False
         self.last_arrived_goal = None
-        self.last_arrived_time = rospy.Time(0)
+        self.last_arrived_time = 0.0
+        self.lock = threading.Lock()
 
-        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY,
-                                       Twist,
-                                       queue_size=1)
-        self.arrived_pub = rospy.Publisher(topics.ARRIVED,
-                                           Bool,
-                                           queue_size=1,
-                                           latch=True)
+        self.lookahead_distance = max(0.01, rospy.get_param("~lookahead_distance", 0.75))
+        self.face_travel_direction = rospy.get_param("~face_travel_direction", True)
 
-        rospy.Subscriber(topics.MOVEMENT_GOAL,
-                         Point,
-                         self.goal_callback,
-                         queue_size=1)
-        rospy.Subscriber(topics.DRONE_POSE,
-                         PoseStamped,
-                         self.pose_callback,
-                         queue_size=1)
+        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY, Twist, queue_size=1)
+        self.arrived_pub = rospy.Publisher(topics.ARRIVED, Bool, queue_size=1, latch=True)
+        self.feedback = DroneFeedback()
 
-        rospy.Timer(rospy.Duration(0.05), self.update)
+        rospy.Subscriber(topics.MOVEMENT_GOAL, Point, self.goal_callback, queue_size=1)
+        rospy.Subscriber(topics.PATH_SEGMENT, Path, self.segment_callback, queue_size=1)
         self.arrived_pub.publish(Bool(data=False))
+        rospy.Timer(rospy.Duration(0.05), self.update)
 
-        rospy.loginfo("Hard-turn move_to_point controller started.")
-
-    def pose_callback(self, msg):
-        self.pose = msg
+        rospy.loginfo("Omnidirectional move_to_point controller started.")
 
     def goal_callback(self, msg):
-        new_goal = (msg.x, msg.y, msg.z)
+        new_goal = xyz(msg)
+        with self.lock:
+            if self.segment_start is None:
+                if self.goal is not None and self.goal_distance(self.goal, new_goal) < 0.01:
+                    return
+                if (self.last_arrived_goal is not None
+                        and rospy.get_time() - self.last_arrived_time < 0.5
+                        and self.goal_distance(self.last_arrived_goal, new_goal) < 0.01):
+                    return
 
-        # Ignore repeated persistent goal.
-        if self.goal is not None:
-            if self.goal_distance(self.goal, new_goal) < 0.01:
+            self.set_goal(new_goal, None)
+
+    def segment_callback(self, msg):
+        if len(msg.poses) != 2:
+            rospy.logwarn("Expected exactly two poses in the active path segment.")
+            return
+
+        start = xyz(msg.poses[0].pose.position)
+        end = xyz(msg.poses[1].pose.position)
+        key = (msg.header.stamp.to_nsec(), start, end)
+        with self.lock:
+            # Repeated segment messages keep delivery reliable without rearming an old goal.
+            if key == self.last_segment_key:
                 return
+            self.last_segment_key = key
+            self.set_goal(end, start)
 
-        # Avoid immediately rearming the exact same goal after arrival.
-        if self.last_arrived_goal is not None:
-            since_arrival = (rospy.Time.now() -
-                             self.last_arrived_time).to_sec()
-
-            if (since_arrival < 0.5 and self.goal_distance(
-                    self.last_arrived_goal, new_goal) < 0.01):
-                return
-
-        self.goal = new_goal
-
+    def set_goal(self, goal, segment_start):
+        self.goal = goal
+        self.segment_start = segment_start
+        self.arrived = False
         self.arrived_pub.publish(Bool(data=False))
-
-        rospy.loginfo("New goal: x=%.2f y=%.2f z=%.2f", self.goal[0],
-                      self.goal[1], self.goal[2])
+        rospy.loginfo("New goal: " + str(goal))
 
     def update(self, _event):
-        if self.goal is None or self.pose is None:
+        with self.lock:
+            self.update_command()
+
+    def update_command(self):
+        feedback = self.feedback.read()
+        if self.goal is None or feedback is None:
             self.publish_stop()
             return
 
-        current = self.pose.pose.position
-
-        goal_x = self.goal[0]
-        goal_y = self.goal[1]
-        goal_z = self.goal[2]
-
-        dx = goal_x - current.x
-        dy = goal_y - current.y
-        dz = goal_z - current.z
-
+        pose, velocity = feedback
+        position = xyz(pose.position)
+        dx = self.goal[0] - position[0]
+        dy = self.goal[1] - position[1]
+        dz = self.goal[2] - position[2]
         horizontal_distance = math.hypot(dx, dy)
-        vertical_distance = abs(dz)
+
+        if has_arrived(position, self.goal, velocity):
+            self.publish_stop()
+            if not self.arrived:
+                self.arrived = True
+                self.arrived_pub.publish(Bool(data=True))
+                rospy.loginfo("Arrived and settled at " + str(self.goal))
+
+            # Hold an active segment endpoint until the follower sends the next segment.
+            # Direct goals keep their original completion behavior.
+            if self.segment_start is None:
+                self.last_arrived_goal = self.goal
+                self.last_arrived_time = rospy.get_time()
+                self.goal = None
+            return
+
+        if self.arrived:
+            self.arrived = False
+            self.arrived_pub.publish(Bool(data=False))
 
         cmd = Twist()
+        if horizontal_distance > STOP_HORIZONTAL_TOLERANCE:
+            self.control_horizontal(cmd, pose, position, horizontal_distance)
 
-        if (horizontal_distance <= STOP_HORIZONTAL_TOLERANCE
-                and vertical_distance <= STOP_VERTICAL_TOLERANCE):
-            self.publish_stop()
-
-            self.arrived_pub.publish(Bool(data=True))
-
-            rospy.loginfo(
-                "ARRIVED "
-                "(horizontal=%.3f vertical=%.3f)",
-                horizontal_distance,
-                vertical_distance,
-            )
-
-            self.last_arrived_goal = (goal_x, goal_y, goal_z)
-            self.last_arrived_time = rospy.Time.now()
-            self.goal = None
-            return
-
-        if horizontal_distance <= STOP_HORIZONTAL_TOLERANCE:
-            cmd.linear.x = 0.0
-            cmd.linear.y = 0.0
-            cmd.linear.z = VERTICAL_GAIN * dz
-
-            cmd.angular.z = 0.0
-
-            self.cmd_pub.publish(cmd)
-
-            rospy.loginfo_throttle(
-                1.0,
-                "Vertical-only move: "
-                "current_z=%.2f target_z=%.2f",
-                current.z,
-                goal_z,
-            )
-
-            return
-
-        desired_yaw = math.atan2(dy, dx)
-        current_yaw = self.get_current_yaw()
-        yaw_error = self.normalize_angle(desired_yaw - current_yaw)
-
-        speed_scale = min(1.0, math.sqrt(horizontal_distance / DISTANCE_TO_SLOW_DOWN))
-        heading_scale = max(0.0, math.cos(yaw_error))
-
-        cmd.linear.x = speed_scale * heading_scale
-        cmd.linear.y = 0.0
-
-        cmd.angular.z = YAW_GAIN * yaw_error
-
-        if vertical_distance > STOP_VERTICAL_TOLERANCE:
-            cmd.linear.z = VERTICAL_GAIN * dz
-        else:
-            cmd.linear.z = 0.0
+        if abs(dz) > STOP_VERTICAL_TOLERANCE:
+            cmd.linear.z = self.clamp(VERTICAL_GAIN * dz)
 
         self.cmd_pub.publish(cmd)
+
+    def control_horizontal(self, cmd, pose, position, horizontal_distance):
+        target = self.goal
+        if self.segment_start is not None:
+            target = lookahead_point(position, self.segment_start, self.goal,
+                                     self.lookahead_distance)
+
+        move_dx = target[0] - position[0]
+        move_dy = target[1] - position[1]
+        if math.hypot(move_dx, move_dy) < 1e-6:
+            return
+
+        orientation = pose.orientation
+        _, _, current_yaw = euler_from_quaternion(
+            [orientation.x, orientation.y, orientation.z, orientation.w])
+        movement_yaw = math.atan2(move_dy, move_dx)
+        movement_angle = self.normalize_angle(movement_yaw - current_yaw)
+
+        # Slow down for the real endpoint, not the temporary lookahead target.
+        # A gentler linear cap near the endpoint helps the drone settle in tolerance.
+        speed_scale = min(1.0, math.sqrt(horizontal_distance / DISTANCE_TO_SLOW_DOWN),
+                          horizontal_distance / FINAL_APPROACH_DISTANCE)
+
+        # FLU: positive x is forward, positive y is left.
+        cmd.linear.x = speed_scale * math.cos(movement_angle)
+        cmd.linear.y = speed_scale * math.sin(movement_angle)
+
+        # Follow the segment heading without rotating toward every lateral correction.
+        # Direct pickup/drop goals deliberately keep their existing orientation.
+        if self.face_travel_direction and self.segment_start is not None:
+            segment_dx = self.goal[0] - self.segment_start[0]
+            segment_dy = self.goal[1] - self.segment_start[1]
+            if math.hypot(segment_dx, segment_dy) > 1e-6:
+                desired_yaw = math.atan2(segment_dy, segment_dx)
+                yaw_error = self.normalize_angle(desired_yaw - current_yaw)
+                cmd.angular.z = self.clamp(YAW_GAIN * yaw_error)
 
     def publish_stop(self):
-        cmd = Twist()
-
-        cmd.linear.x = 0.0
-        cmd.linear.y = 0.0
-        cmd.linear.z = 0.0
-        cmd.angular.x = 0.0
-        cmd.angular.y = 0.0
-        cmd.angular.z = 0.0
-
-        self.cmd_pub.publish(cmd)
-
-    def get_current_yaw(self):
-        orientation = self.pose.pose.orientation
-        quaternion = [
-            orientation.x, orientation.y, orientation.z, orientation.w
-        ]
-        _, _, yaw = euler_from_quaternion(quaternion)
-        return yaw
+        self.cmd_pub.publish(Twist())
 
     @staticmethod
     def normalize_angle(angle):
         return math.atan2(math.sin(angle), math.cos(angle))
 
     @staticmethod
-    def clamp(value, minimum, maximum):
-        return max(minimum, min(maximum, value))
+    def clamp(value):
+        return max(-1.0, min(1.0, value))
 
     @staticmethod
     def goal_distance(a, b):
-        return math.sqrt((a[0] - b[0])**2 + (a[1] - b[1])**2 +
-                         (a[2] - b[2])**2)
+        return math.sqrt(sum((x - y)**2 for x, y in zip(a, b)))
 
 
 if __name__ == "__main__":

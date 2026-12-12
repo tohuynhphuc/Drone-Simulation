@@ -2,8 +2,10 @@ public static class ROSTopics {
 
     public const string Map = "/map";
     public const string DronePose = "/drone/pose";
+    public const string ActualVelocity = "/drone/actual_velocity";
     public const string NavigationGoal = "/drone/nav_goal";
     public const string MovementGoal = "/drone/goal";
+    public const string PathSegment = "/drone/path_segment";
     public const string KeyboardVelocity = "/drone/cmd_keyboard_vel";
     public const string CommandVelocity = "/drone/velocity";
     public const string AstarPath = "/drone/astar_path";

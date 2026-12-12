@@ -14,6 +14,7 @@ public class MoveToPointPublisher : MonoBehaviour
     [SerializeField] private float goalPublishRate = 10f;
 
     private ROSConnection ros;
+    private ArticulationBody droneBody;
     private bool isRosConnectionInitialized = false;
 
     private float nextPosePublishTime;
@@ -25,6 +26,14 @@ public class MoveToPointPublisher : MonoBehaviour
 
     private void Start()
     {
+        if (drone != null)
+        {
+            droneBody = drone.GetComponent<ArticulationBody>();
+        }
+        if (Manager.Instance != null && Manager.Instance.ModeROS != ROSConfiguration.MANUAL_LOCAL && droneBody == null)
+        {
+            Debug.LogError("MoveToPointPublisher requires the drone's ArticulationBody for velocity feedback.");
+        }
         InitializeROS();
     }
 
@@ -45,6 +54,7 @@ public class MoveToPointPublisher : MonoBehaviour
         if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS)
             ros.RegisterPublisher<PointMsg>(ROSTopics.MovementGoal);
         ros.RegisterPublisher<PoseStampedMsg>(ROSTopics.DronePose);
+        ros.RegisterPublisher<Vector3StampedMsg>(ROSTopics.ActualVelocity);
 
         isRosConnectionInitialized = true;
         Debug.Log("MoveToPointPublisher initialized");
@@ -61,6 +71,7 @@ public class MoveToPointPublisher : MonoBehaviour
         if (Time.time >= nextPosePublishTime)
         {
             PublishPose();
+            PublishVelocity();
             nextPosePublishTime = Time.time + 1f / posePublishRate;
         }
 
@@ -89,6 +100,19 @@ public class MoveToPointPublisher : MonoBehaviour
         message.pose.orientation = drone.rotation.To<FLU>();
 
         ros.Publish(ROSTopics.DronePose, message);
+    }
+
+    /// <summary>
+    /// Publishes actual world-space velocity in the ROS map frame (m/s).
+    /// </summary>
+    private void PublishVelocity()
+    {
+        if (droneBody == null) return;
+
+        Vector3StampedMsg message = new Vector3StampedMsg();
+        message.header.frame_id = "map";
+        message.vector = droneBody.velocity.To<FLU>();
+        ros.Publish(ROSTopics.ActualVelocity, message);
     }
 
     /// <summary>
