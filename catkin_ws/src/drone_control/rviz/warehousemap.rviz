@@ -1,4 +1,3 @@
-# Application topic fields are synchronized from ros_topics.json by sync_rviz_topics.py.
 Panels:
   - Class: rviz/Displays
     Help Height: 78
