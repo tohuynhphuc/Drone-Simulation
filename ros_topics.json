@@ -1,0 +1,14 @@
+{
+    "map": "/map",
+    "dronePose": "/drone/pose",
+    "navigationGoal": "/drone/nav_goal",
+    "movementGoal": "/drone/goal",
+    "keyboardVelocity": "/drone/cmd_keyboard_vel",
+    "commandVelocity": "/drone/velocity",
+    "astarPath": "/drone/astar_path",
+    "rrtPath": "/drone/rrt_path",
+    "arrived": "/drone/arrived",
+    "pathDone": "/drone/path_done",
+    "obstacleScan": "/drone/scan",
+    "rvizGoal": "/move_base_simple/goal"
+}

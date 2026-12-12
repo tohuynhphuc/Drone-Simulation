@@ -592,7 +592,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4353eef338ddbb344b30c5a71660c9ba, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  topicName: /drone/cmd_vel
+  topicName: /drone/velocity
   maxHorizontalSpeed: 3
   tiltStrength: 8
   maxTiltAngle: 20

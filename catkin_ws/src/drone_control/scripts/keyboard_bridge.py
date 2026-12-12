@@ -8,12 +8,12 @@ class KeyboardBridge:
     """Relays keyboard Twist messages to the drone's movement command topic."""
 
     def __init__(self):
-        self.publisher = rospy.Publisher("/drone/cmd_vel", Twist, queue_size=10)
+        self.publisher = rospy.Publisher("/drone/velocity", Twist, queue_size=10)
         self.subscriber = rospy.Subscriber(
             "/drone/cmd_keyboard_vel", Twist, self.callback
         )
         rospy.loginfo(
-            "Keyboard bridge started: /drone/cmd_keyboard_vel -> /drone/cmd_vel"
+            "Keyboard bridge started: /drone/cmd_keyboard_vel -> /drone/velocity"
         )
 
     def callback(self, msg):

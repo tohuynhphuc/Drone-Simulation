@@ -1911,6 +1911,10 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
+      propertyPath: modeROS
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: pickupZone
       value: 
       objectReference: {fileID: 2052126462}

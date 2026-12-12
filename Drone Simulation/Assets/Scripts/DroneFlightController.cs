@@ -5,7 +5,7 @@ using UnityEngine;
 public class DroneFlightController : MonoBehaviour
 {
 
-    [SerializeField] private string topicName = "/drone/cmd_vel";
+    [SerializeField] private string topicName = "/drone/velocity";
 
     [Header("Horizontal Movement")]
     [SerializeField] private float maxHorizontalSpeed = 3f;

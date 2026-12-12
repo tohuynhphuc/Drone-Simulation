@@ -16,7 +16,7 @@ public class WarehouseMapPublisher : MonoBehaviour
     {
         if (Manager.Instance.ModeROS == ROSConfiguration.MANUAL_LOCAL)
         {
-            enable = false;
+            enabled = false;
             return;
         }
         mapGenerator = GetComponent<WarehouseMapGenerator>();
