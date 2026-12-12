@@ -1923,6 +1923,10 @@ PrefabInstance:
       value: 0.35
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
+      propertyPath: dronePickupZone
+      value: 
+      objectReference: {fileID: 2052126462}
+    - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: dropZonesParent
       value: 
       objectReference: {fileID: 1400444921}
@@ -1937,11 +1941,11 @@ PrefabInstance:
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: aStarGoalPublisher
       value: 
-      objectReference: {fileID: 249172970}
+      objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: pathDoneSubscriber
       value: 
-      objectReference: {fileID: 249172969}
+      objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: moveToPointPublisher
       value: 
@@ -2074,37 +2078,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1609829962470302593, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
   m_PrefabInstance: {fileID: 197810684}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &249172968 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 561764354620400283, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
-  m_PrefabInstance: {fileID: 238463183}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &249172969
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 249172968}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30c89a1fc79a8dad884da71b5503bbf5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  topicName: /drone/path_done
---- !u!114 &249172970
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 249172968}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 82a5f7e3b7a4c61ba8bb1208983b44fa, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  topicName: /drone/nav_goal
 --- !u!1001 &252805462
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11790,6 +11763,7 @@ MonoBehaviour:
   halfHeight: 1
   numberOfSpawns: 5
   packagePrefab: {fileID: 7156867246099326065, guid: e37f28cb344f65545821ccfc9cecb82e, type: 3}
+  delayTime: 0.2
 --- !u!4 &2131530943
 Transform:
   m_ObjectHideFlags: 0
