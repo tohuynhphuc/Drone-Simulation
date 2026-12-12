@@ -2302,7 +2302,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   lineRenderer: {fileID: 307928991}
   lineWidth: 0.08
-  verticalOffset: 0.05
+  timeBetweenSnapshots: 0.2
+  drone: {fileID: 989156557}
 --- !u!120 &307928991
 LineRenderer:
   m_ObjectHideFlags: 0
@@ -2321,7 +2322,8 @@ LineRenderer:
   m_RayTraceProcedural: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
-  m_Materials: []
+  m_Materials:
+  - {fileID: 2100000, guid: c3c36eeeb0e6327a8ab4812a05896da0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4654,7 +4656,7 @@ LineRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: f9815fd689566f07abc274ac4a3e33e5, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
