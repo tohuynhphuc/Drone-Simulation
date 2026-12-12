@@ -43,6 +43,7 @@ class MoveToPoint:
 
         self.lookahead_distance = max(0.01, rospy.get_param("~lookahead_distance", 0.75))
         self.face_travel_direction = rospy.get_param("~face_travel_direction", True)
+        self.enable_counter_braking = rospy.get_param("~enable_counter_braking", False)
 
         self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY, Twist, queue_size=1)
         self.arrived_pub = rospy.Publisher(topics.ARRIVED, Bool, queue_size=1, latch=True)
@@ -137,7 +138,9 @@ class MoveToPoint:
         if abs(dz) > STOP_VERTICAL_TOLERANCE:
             cmd.linear.z = self.clamp(VERTICAL_GAIN * dz)
 
-        self.control_braking(cmd, pose, velocity, horizontal_distance)
+        # Unity now handles braking and position holding for zero horizontal commands.
+        if self.enable_counter_braking:
+            self.control_braking(cmd, pose, velocity, horizontal_distance)
         self.cmd_pub.publish(cmd)
 
     def control_braking(self, cmd, pose, velocity, horizontal_distance):

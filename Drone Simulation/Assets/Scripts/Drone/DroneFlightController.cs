@@ -11,6 +11,12 @@ public class DroneFlightController : MonoBehaviour
     [SerializeField] private float tiltStrength = 8f;
     [SerializeField] private float maxTiltAngle = 20f;
 
+    [Header("Horizontal Position Hold")]
+    [SerializeField] private float positionHoldGain = 1.5f;
+    [SerializeField] private float maxHoldSpeed = 0.5f;
+    [SerializeField] private float holdTiltStrength = 12f;
+    [SerializeField] private float holdRotationSpeed = 8f;
+
     [Header("Rotation")]
     [SerializeField] private float rotationSpeed = 3f;
     [SerializeField] private float maxYawRate = 90f;
@@ -42,6 +48,9 @@ public class DroneFlightController : MonoBehaviour
     private float totalMass;
     private float targetYaw;
     private float lastCommandTime;
+
+    private bool isHoldingPosition;
+    private Vector2 holdPosition;
 
     private float previousHorizontalSpeed;
     private bool wasCommandActive;
@@ -123,30 +132,62 @@ public class DroneFlightController : MonoBehaviour
 
         UpdateFlightStatistics(forwardCommand, sidewaysCommand, verticalCommand, yawCommand);
 
-        ControlRotation(forwardCommand, sidewaysCommand, yawCommand);
+        float currentYaw = transform.eulerAngles.y;
+        Quaternion yawRotation = Quaternion.Euler(0f, currentYaw, 0f);
+        Vector2 targetHorizontalVelocity = GetTargetHorizontalVelocity(horizontalCommand, yawRotation);
+
+        ControlRotation(targetHorizontalVelocity, yawCommand, currentYaw, yawRotation);
         ControlThrust(verticalCommand);
     }
 
-    private void ControlRotation(float forwardCommand, float sidewaysCommand, float yawCommand)
+    /// <summary>
+    /// Returns the target forward and left velocities in m/s. A zero horizontal command
+    /// captures a fixed world-space hold position until movement is requested again.
+    /// </summary>
+    private Vector2 GetTargetHorizontalVelocity(Vector2 horizontalCommand, Quaternion yawRotation)
     {
-        float targetForwardSpeed = forwardCommand * maxHorizontalSpeed;
-        float targetLeftSpeed = sidewaysCommand * maxHorizontalSpeed;
+        if (horizontalCommand.sqrMagnitude > 0f)
+        {
+            isHoldingPosition = false;
+            return horizontalCommand * maxHorizontalSpeed;
+        }
 
-        Vector3 localVelocity = transform.InverseTransformDirection(body.velocity);
+        Vector2 currentPosition = new Vector2(transform.position.x, transform.position.z);
+        if (!isHoldingPosition)
+        {
+            holdPosition = currentPosition;
+            isHoldingPosition = true;
+        }
 
-        float currentForwardSpeed = localVelocity.z;
-        float currentLeftSpeed = -localVelocity.x;
+        Vector2 positionError = holdPosition - currentPosition;
+        Vector2 correction = Vector2.ClampMagnitude(positionError * positionHoldGain, maxHoldSpeed);
 
-        float forwardError = targetForwardSpeed - currentForwardSpeed;
-        float leftError = targetLeftSpeed - currentLeftSpeed;
+        // Convert world XZ velocity into the drone's horizontal forward/left axes.
+        Vector3 localCorrection = Quaternion.Inverse(yawRotation) * new Vector3(correction.x, 0f, correction.y);
+        return new Vector2(localCorrection.z, -localCorrection.x);
+    }
 
-        float targetPitch = Mathf.Clamp(forwardError * tiltStrength, -maxTiltAngle, maxTiltAngle);
-        float targetRoll = Mathf.Clamp(leftError * tiltStrength, -maxTiltAngle, maxTiltAngle);
+    private void ControlRotation(Vector2 targetHorizontalVelocity, float yawCommand, float currentYaw,
+        Quaternion yawRotation)
+    {
+        // Use only yaw: pitch and roll must not mix vertical speed into horizontal feedback.
+        Vector3 localVelocity = Quaternion.Inverse(yawRotation) * body.velocity;
+        Vector2 currentHorizontalVelocity = new Vector2(localVelocity.z, -localVelocity.x);
+        Vector2 velocityError = targetHorizontalVelocity - currentHorizontalVelocity;
+
+        float effectiveTiltStrength = isHoldingPosition ? holdTiltStrength : tiltStrength;
+        float targetPitch = Mathf.Clamp(velocityError.x * effectiveTiltStrength, -maxTiltAngle, maxTiltAngle);
+        float targetRoll = Mathf.Clamp(velocityError.y * effectiveTiltStrength, -maxTiltAngle, maxTiltAngle);
 
         targetYaw += yawCommand * maxYawRate * Time.fixedDeltaTime;
 
-        Quaternion targetRotation = Quaternion.Euler(targetPitch, targetYaw, targetRoll);
-        Quaternion newRotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
+        // Keep the yaw response independent of the faster pitch/roll response during braking.
+        float newYaw = Mathf.LerpAngle(currentYaw, targetYaw, rotationSpeed * Time.fixedDeltaTime);
+        Quaternion currentTilt = Quaternion.Inverse(yawRotation) * transform.rotation;
+        Quaternion targetTilt = Quaternion.Euler(targetPitch, 0f, targetRoll);
+        float effectiveRotationSpeed = isHoldingPosition ? holdRotationSpeed : rotationSpeed;
+        Quaternion newTilt = Quaternion.Slerp(currentTilt, targetTilt, effectiveRotationSpeed * Time.fixedDeltaTime);
+        Quaternion newRotation = Quaternion.Euler(0f, newYaw, 0f) * newTilt;
 
         body.TeleportRoot(transform.position, newRotation);
 
