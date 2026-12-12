@@ -18,6 +18,15 @@ FINAL_APPROACH_DISTANCE = 1.0
 YAW_GAIN = 0.8
 VERTICAL_GAIN = 0.8
 
+BRAKE_DISTANCE = 0.5
+BRAKE_MIN_SPEED = 0.4
+BRAKE_RELEASE_SPEED = 0.15
+BRAKE_DURATION = 0.2
+BRAKE_COOLDOWN = 0.5
+BRAKE_GAIN = 1.0
+# Must match maxHorizontalSpeed in DroneFlightController (m/s).
+MAX_HORIZONTAL_SPEED = 3.0
+
 
 class MoveToPoint:
 
@@ -28,6 +37,8 @@ class MoveToPoint:
         self.arrived = False
         self.last_arrived_goal = None
         self.last_arrived_time = 0.0
+        self.brake_until = 0.0
+        self.next_brake_time = 0.0
         self.lock = threading.Lock()
 
         self.lookahead_distance = max(0.01, rospy.get_param("~lookahead_distance", 0.75))
@@ -76,6 +87,8 @@ class MoveToPoint:
         self.goal = goal
         self.segment_start = segment_start
         self.arrived = False
+        self.brake_until = 0.0
+        self.next_brake_time = 0.0
         self.arrived_pub.publish(Bool(data=False))
         rospy.loginfo("New goal: " + str(goal))
 
@@ -86,6 +99,7 @@ class MoveToPoint:
     def update_command(self):
         feedback = self.feedback.read()
         if self.goal is None or feedback is None:
+            self.brake_until = 0.0
             self.publish_stop()
             return
 
@@ -97,6 +111,7 @@ class MoveToPoint:
         horizontal_distance = math.hypot(dx, dy)
 
         if has_arrived(position, self.goal, velocity):
+            self.brake_until = 0.0
             self.publish_stop()
             if not self.arrived:
                 self.arrived = True
@@ -122,7 +137,41 @@ class MoveToPoint:
         if abs(dz) > STOP_VERTICAL_TOLERANCE:
             cmd.linear.z = self.clamp(VERTICAL_GAIN * dz)
 
+        self.control_braking(cmd, pose, velocity, horizontal_distance)
         self.cmd_pub.publish(cmd)
+
+    def control_braking(self, cmd, pose, velocity, horizontal_distance):
+        now = rospy.get_time()
+        horizontal_speed = math.hypot(velocity[0], velocity[1])
+
+        # Start a short braking interval only when close and moving quickly enough.
+        if (horizontal_distance <= BRAKE_DISTANCE
+                and horizontal_speed >= BRAKE_MIN_SPEED
+                and now >= self.next_brake_time):
+            self.brake_until = now + BRAKE_DURATION
+            self.next_brake_time = self.brake_until + BRAKE_COOLDOWN
+            rospy.loginfo("Active braking: speed=" + str(round(horizontal_speed, 2)) + " m/s")
+
+        if now < self.brake_until:
+            if horizontal_speed <= BRAKE_RELEASE_SPEED:
+                self.brake_until = now
+            else:
+                self.apply_braking(cmd, pose, velocity)
+
+    def apply_braking(self, cmd, pose, velocity):
+        orientation = pose.orientation
+        _, _, current_yaw = euler_from_quaternion(
+            [orientation.x, orientation.y, orientation.z, orientation.w])
+
+        # Brake opposite the measured world-space velocity, not the goal direction.
+        braking_yaw = math.atan2(-velocity[1], -velocity[0])
+        braking_angle = self.normalize_angle(braking_yaw - current_yaw)
+        horizontal_speed = math.hypot(velocity[0], velocity[1])
+        braking_scale = min(1.0, BRAKE_GAIN * horizontal_speed / MAX_HORIZONTAL_SPEED)
+
+        cmd.linear.x = braking_scale * math.cos(braking_angle)
+        cmd.linear.y = braking_scale * math.sin(braking_angle)
+        cmd.angular.z = 0.0
 
     def control_horizontal(self, cmd, pose, position, horizontal_distance):
         target = self.goal
