@@ -4,7 +4,7 @@ using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
 public class AStarGoalPublisher : MonoBehaviour {
-    [SerializeField] private string topicName = "/drone/nav_goal";
+
 
     private ROSConnection ros;
 
@@ -16,7 +16,7 @@ public class AStarGoalPublisher : MonoBehaviour {
         }
 
         ros = ROSConnection.GetOrCreateInstance();
-        ros.RegisterPublisher<PoseStampedMsg>(topicName);
+        ros.RegisterPublisher<PoseStampedMsg>(ROSTopics.NavigationGoal);
     }
 
     public void PublishGoal(Vector3 unityPosition) {
@@ -24,7 +24,7 @@ public class AStarGoalPublisher : MonoBehaviour {
         message.header.frame_id = "map";
         message.pose.position = unityPosition.To<FLU>();
         message.pose.orientation.w = 1.0;
-        ros.Publish(topicName, message);
+        ros.Publish(ROSTopics.NavigationGoal, message);
         Debug.Log("A* navigation goal sent: " + unityPosition);
     }
 }

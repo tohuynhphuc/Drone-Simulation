@@ -5,7 +5,6 @@ using UnityEngine;
 public class DroneKeyboardPublisher : MonoBehaviour
 {
 
-    [SerializeField] private string cmdKeyboardTopic = "/drone/cmd_keyboard_vel";
     [SerializeField] private DroneFlightController controller;
 
     private ROSConnection ros;
@@ -21,7 +20,7 @@ public class DroneKeyboardPublisher : MonoBehaviour
         if (Manager.Instance.ModeROS == ROSConfiguration.MANUAL_ROS)
         {
             ros = ROSConnection.GetOrCreateInstance();
-            ros.RegisterPublisher<TwistMsg>(cmdKeyboardTopic);
+            ros.RegisterPublisher<TwistMsg>(ROSTopics.KeyboardVelocity);
         }
     }
 
@@ -31,7 +30,7 @@ public class DroneKeyboardPublisher : MonoBehaviour
 
         if (Manager.Instance.ModeROS == ROSConfiguration.MANUAL_ROS)
         {
-            ros.Publish(cmdKeyboardTopic, message);
+            ros.Publish(ROSTopics.KeyboardVelocity, message);
         }
         else
         {

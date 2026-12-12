@@ -4,6 +4,7 @@ import math
 import random
 
 import rospy
+import ros_topics as topics
 from geometry_msgs.msg import Point, PoseStamped
 from nav_msgs.msg import OccupancyGrid, Path
 
@@ -23,17 +24,17 @@ class RRTNode:
         self.goal_sample_rate = rospy.get_param("~goal_sample_rate", 0.15,)
         self.waypoint_threshold = rospy.get_param("~waypoint_threshold", 0.4,)
 
-        rospy.Subscriber("/map", OccupancyGrid, self.map_callback, queue_size=1,)
+        rospy.Subscriber(topics.MAP, OccupancyGrid, self.map_callback, queue_size=1,)
 
-        rospy.Subscriber("/drone/pose", PoseStamped, self.pose_callback, queue_size=1,)
+        rospy.Subscriber(topics.DRONE_POSE, PoseStamped, self.pose_callback, queue_size=1,)
 
         # RViz's "2D Nav Goal" publishes this topic.
-        rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.goal_callback, queue_size=1,)
+        rospy.Subscriber(topics.RVIZ_GOAL, PoseStamped, self.goal_callback, queue_size=1,)
 
         # Existing move_to_point.py subscribes to this topic.
-        self.waypoint_pub = rospy.Publisher("/drone/goal", Point, queue_size=1,)
+        self.waypoint_pub = rospy.Publisher(topics.MOVEMENT_GOAL, Point, queue_size=1,)
 
-        self.path_pub = rospy.Publisher("/drone/rrt_path", Path, queue_size=1, latch=True,)
+        self.path_pub = rospy.Publisher(topics.RRT_PATH, Path, queue_size=1, latch=True,)
 
         rospy.Timer(rospy.Duration(0.1), self.follow_path)
 

@@ -2,6 +2,7 @@
 
 import math
 import rospy
+import ros_topics as topics
 
 from geometry_msgs.msg import Point, PoseStamped, Twist
 from std_msgs.msg import Bool
@@ -30,11 +31,11 @@ class MoveToPoint:
         self.last_arrived_goal = None
         self.last_arrived_time = rospy.Time(0)
 
-        self.cmd_pub = rospy.Publisher("/drone/velocity", Twist, queue_size=1)
-        self.arrived_pub = rospy.Publisher("/drone/arrived", Bool, queue_size=1, latch=True)
+        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY, Twist, queue_size=1)
+        self.arrived_pub = rospy.Publisher(topics.ARRIVED, Bool, queue_size=1, latch=True)
 
-        rospy.Subscriber("/drone/goal", Point, self.goal_callback, queue_size=1)
-        rospy.Subscriber("/drone/pose", PoseStamped, self.pose_callback, queue_size=1)
+        rospy.Subscriber(topics.MOVEMENT_GOAL, Point, self.goal_callback, queue_size=1)
+        rospy.Subscriber(topics.DRONE_POSE, PoseStamped, self.pose_callback, queue_size=1)
 
         rospy.Timer(rospy.Duration(0.05), self.update)
         self.arrived_pub.publish(Bool(data=False))

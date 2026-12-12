@@ -3,9 +3,6 @@ using Unity.Robotics.ROSTCPConnector;
 using RosMessageTypes.Sensor;
 
 public class DroneObstacleSensor : MonoBehaviour {
-    [Header("ROS")]
-    [SerializeField] private string scanTopic = "/drone/scan";
-
     [Header("Sensor")]
     [SerializeField] private float rangeMin = 0.03f;
     [SerializeField] private float rangeMax = 3.0f;
@@ -23,13 +20,13 @@ public class DroneObstacleSensor : MonoBehaviour {
 
     private void Start() {
         ros = ROSConnection.GetOrCreateInstance();
-        ros.RegisterPublisher<LaserScanMsg>(scanTopic);
+        ros.RegisterPublisher<LaserScanMsg>(ROSTopics.ObstacleScan);
 
         rayCount = Mathf.RoundToInt(scanAngle / rayAngleStep) + 1;
 
         publishTimer = 0f;
 
-        Debug.Log($"DroneObstacleSensor started. " + $"Publishing {rayCount} rays to {scanTopic}");
+        Debug.Log($"DroneObstacleSensor started. " + $"Publishing {rayCount} rays to {ROSTopics.ObstacleScan}");
     }
 
     private void Update() {
@@ -85,6 +82,6 @@ public class DroneObstacleSensor : MonoBehaviour {
             }
         }
 
-        ros.Publish(scanTopic, scan);
+        ros.Publish(ROSTopics.ObstacleScan, scan);
     }
 }

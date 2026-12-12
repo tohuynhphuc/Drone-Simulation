@@ -2,6 +2,7 @@
 
 import math
 import rospy
+import ros_topics as topics
 
 from geometry_msgs.msg import Point, PoseStamped
 from nav_msgs.msg import Path
@@ -27,13 +28,13 @@ class PathFollower:
 
         self.altitude_threshold = rospy.get_param("~altitude_threshold", 0.10)
 
-        self.goal_pub = rospy.Publisher("/drone/goal", Point, queue_size=1)
+        self.goal_pub = rospy.Publisher(topics.MOVEMENT_GOAL, Point, queue_size=1)
 
-        self.path_done_pub = rospy.Publisher("/drone/path_done", Bool, queue_size=1, latch=True)
+        self.path_done_pub = rospy.Publisher(topics.PATH_DONE, Bool, queue_size=1, latch=True)
 
-        rospy.Subscriber("/drone/astar_path", Path, self.path_callback, queue_size=1)
+        rospy.Subscriber(topics.ASTAR_PATH, Path, self.path_callback, queue_size=1)
 
-        rospy.Subscriber("/drone/pose", PoseStamped, self.pose_callback, queue_size=1)
+        rospy.Subscriber(topics.DRONE_POSE, PoseStamped, self.pose_callback, queue_size=1)
 
         rospy.Timer(rospy.Duration(0.1), self.update)
 

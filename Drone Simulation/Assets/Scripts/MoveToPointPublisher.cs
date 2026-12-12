@@ -6,10 +6,6 @@ using UnityEngine;
 public class MoveToPointPublisher : MonoBehaviour
 {
 
-    [Header("ROS Topics")]
-    [SerializeField] private string goalTopic = "/drone/goal";
-    [SerializeField] private string poseTopic = "/drone/pose";
-
     [Header("Objects")]
     [SerializeField] public Transform drone;
 
@@ -47,8 +43,8 @@ public class MoveToPointPublisher : MonoBehaviour
         ros = ROSConnection.GetOrCreateInstance();
 
         if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS)
-            ros.RegisterPublisher<PointMsg>(goalTopic);
-        ros.RegisterPublisher<PoseStampedMsg>(poseTopic);
+            ros.RegisterPublisher<PointMsg>(ROSTopics.MovementGoal);
+        ros.RegisterPublisher<PoseStampedMsg>(ROSTopics.DronePose);
 
         isRosConnectionInitialized = true;
         Debug.Log("MoveToPointPublisher initialized");
@@ -92,7 +88,7 @@ public class MoveToPointPublisher : MonoBehaviour
         message.pose.position = drone.position.To<FLU>();
         message.pose.orientation = drone.rotation.To<FLU>();
 
-        ros.Publish(poseTopic, message);
+        ros.Publish(ROSTopics.DronePose, message);
     }
 
     /// <summary>
@@ -106,7 +102,7 @@ public class MoveToPointPublisher : MonoBehaviour
         if (!isRosConnectionInitialized) return;
 
         PointMsg message = targetPosition.To<FLU>();
-        ros.Publish(goalTopic, message);
+        ros.Publish(ROSTopics.MovementGoal, message);
     }
 
     /// <summary>

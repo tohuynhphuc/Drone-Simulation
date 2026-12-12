@@ -6,7 +6,7 @@ using UnityEngine;
 [RequireComponent(typeof(LineRenderer))]
 public class AStarPathVisualizer : MonoBehaviour {
     [Header("ROS")]
-    [SerializeField] private string pathTopic = "/drone/astar_path";
+
 
     [Header("Path Display")]
     [SerializeField] private float lineWidth = 0.08f;
@@ -22,8 +22,8 @@ public class AStarPathVisualizer : MonoBehaviour {
 
         if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS) {
             ros = ROSConnection.GetOrCreateInstance();
-            ros.Subscribe<PathMsg>(pathTopic, PathCallback);
-            Debug.Log("A* Path Visualizer subscribed to " + pathTopic);
+            ros.Subscribe<PathMsg>(ROSTopics.AstarPath, PathCallback);
+            Debug.Log("A* Path Visualizer subscribed to " + ROSTopics.AstarPath);
         }
 
     }

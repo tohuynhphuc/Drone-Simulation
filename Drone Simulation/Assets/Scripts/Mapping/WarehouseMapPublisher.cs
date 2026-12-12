@@ -7,7 +7,6 @@ using RosMessageTypes.Nav;
 public class WarehouseMapPublisher : MonoBehaviour
 {
 
-    public string topicName = "/map";
 
     private ROSConnection ros;
     private WarehouseMapGenerator mapGenerator;
@@ -21,7 +20,7 @@ public class WarehouseMapPublisher : MonoBehaviour
         }
         mapGenerator = GetComponent<WarehouseMapGenerator>();
         ros = ROSConnection.GetOrCreateInstance();
-        ros.RegisterPublisher<OccupancyGridMsg>(topicName, queue_size: 1, latch: true);
+        ros.RegisterPublisher<OccupancyGridMsg>(ROSTopics.Map, queue_size: 1, latch: true);
         mapGenerator.GenerateMap();
         Invoke(nameof(PublishMap), 2.0f);
     }
@@ -70,7 +69,7 @@ public class WarehouseMapPublisher : MonoBehaviour
 
         mapMsg.data = data;
 
-        ros.Publish(topicName, mapMsg);
+        ros.Publish(ROSTopics.Map, mapMsg);
         Debug.Log($"Published ROS map: {rosWidth} x {rosHeight}, resolution = {mapGenerator.cellSize}");
 
     }

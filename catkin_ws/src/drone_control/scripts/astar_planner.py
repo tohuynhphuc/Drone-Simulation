@@ -3,6 +3,7 @@
 import heapq
 import math
 import rospy
+import ros_topics as topics
 
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import OccupancyGrid, Path
@@ -21,22 +22,22 @@ class AStarPlanner:
         self.cruise_altitude = rospy.get_param("~cruise_altitude", 2.0)
 
         self.map_sub = rospy.Subscriber(
-            "/map", OccupancyGrid, self.map_callback, queue_size=1
+            topics.MAP, OccupancyGrid, self.map_callback, queue_size=1
         )
         self.pose_sub = rospy.Subscriber(
-            "/drone/pose", PoseStamped, self.pose_callback, queue_size=1
+            topics.DRONE_POSE, PoseStamped, self.pose_callback, queue_size=1
         )
         self.goal_sub = rospy.Subscriber(
-            "/move_base_simple/goal", PoseStamped, self.goal_callback, queue_size=1
+            topics.RVIZ_GOAL, PoseStamped, self.goal_callback, queue_size=1
         )
         self.nav_goal_sub = rospy.Subscriber(
-            "/drone/nav_goal",
+            topics.NAVIGATION_GOAL,
             PoseStamped,
             self.goal_callback,
             queue_size=1,
         )
         self.path_pub = rospy.Publisher(
-            "/drone/astar_path", Path, queue_size=1, latch=True
+            topics.ASTAR_PATH, Path, queue_size=1, latch=True
         )
 
         rospy.loginfo(
@@ -53,13 +54,13 @@ class AStarPlanner:
 
     def goal_callback(self, msg):
         if self.map_msg is None:
-            rospy.logwarn("A*: waiting for /map.")
+            rospy.logwarn("A*: waiting for " + topics.MAP + ".")
             return
         if self.safe_grid is None:
             rospy.logwarn("A*: safety grid is not ready.")
             return
         if self.pose_msg is None:
-            rospy.logwarn("A*: waiting for /drone/pose.")
+            rospy.logwarn("A*: waiting for " + topics.DRONE_POSE + ".")
             return
 
         start_world_pos = (self.pose_msg.pose.position.x, self.pose_msg.pose.position.y)

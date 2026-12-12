@@ -3,7 +3,7 @@ using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 
 public class PathDoneSubscriber : MonoBehaviour {
-    [SerializeField] private string topicName = "/drone/path_done";
+
 
     public bool PathDone { get; private set; }
 
@@ -15,7 +15,7 @@ public class PathDoneSubscriber : MonoBehaviour {
         }
         ROSConnection ros = ROSConnection.GetOrCreateInstance();
 
-        ros.Subscribe<BoolMsg>(topicName, ReceivePathStatus);
+        ros.Subscribe<BoolMsg>(ROSTopics.PathDone, ReceivePathStatus);
     }
 
     private void ReceivePathStatus(BoolMsg msg) {

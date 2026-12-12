@@ -3376,7 +3376,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f34c73016499a57f0bea076a69a102bd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  topicName: /map
 --- !u!4 &529056719 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6954531691785998512, guid: cf8443763fc34314490f8a3e2f94dd37, type: 3}
@@ -4489,7 +4488,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da306654ef650f2de973a3aac98f00f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pathTopic: /drone/astar_path
   lineWidth: 0.08
   verticalOffset: 0.05
 --- !u!120 &749836573
@@ -4814,8 +4812,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b15816b35617f94f8e75e25c69874a9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  goalTopic: /drone/goal
-  poseTopic: /drone/pose
   drone: {fileID: 989156557}
   posePublishRate: 20
   goalPublishRate: 10

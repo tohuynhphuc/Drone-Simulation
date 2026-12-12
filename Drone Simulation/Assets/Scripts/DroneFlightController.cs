@@ -5,7 +5,6 @@ using UnityEngine;
 public class DroneFlightController : MonoBehaviour
 {
 
-    [SerializeField] private string topicName = "/drone/velocity";
 
     [Header("Horizontal Movement")]
     [SerializeField] private float maxHorizontalSpeed = 3f;
@@ -57,7 +56,7 @@ public class DroneFlightController : MonoBehaviour
         if (Manager.Instance.ModeROS != ROSConfiguration.MANUAL_LOCAL)
         {
             ros = ROSConnection.GetOrCreateInstance();
-            ros.Subscribe<TwistMsg>(topicName, ReceiveCommand);
+            ros.Subscribe<TwistMsg>(ROSTopics.CommandVelocity, ReceiveCommand);
         }
 
         command = new TwistMsg();
