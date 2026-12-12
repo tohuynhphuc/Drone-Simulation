@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine.Serialization;
 using UnityEngine;
 
-// [RequireComponent(typeof(AStarGoalPublisher), typeof(PathDoneSubscriber))]
+[RequireComponent(typeof(AStarGoalPublisher), typeof(PathDoneSubscriber))]
 public class Manager : MonoBehaviour
 {
     public static Manager Instance

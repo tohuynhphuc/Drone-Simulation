@@ -58,8 +58,10 @@ public class WarehouseMapPublisher : MonoBehaviour {
 
         mapMsg.data = data;
 
-        ros.Publish(topicName, mapMsg);
-        Debug.Log($"Published ROS map: {rosWidth} x {rosHeight}, resolution = {mapGenerator.cellSize}");
+        if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS) {
+            ros.Publish(topicName, mapMsg);
+            Debug.Log($"Published ROS map: {rosWidth} x {rosHeight}, resolution = {mapGenerator.cellSize}");
+        }
     }
 
 }

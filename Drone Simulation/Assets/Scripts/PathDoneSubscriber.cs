@@ -8,6 +8,11 @@ public class PathDoneSubscriber : MonoBehaviour {
     public bool PathDone { get; private set; }
 
     private void Start() {
+        if (Manager.Instance.ModeROS != ROSConfiguration.AUTOMATIC_ROS)
+        {
+            enabled = false;
+            return;
+        }
         ROSConnection ros = ROSConnection.GetOrCreateInstance();
 
         ros.Subscribe<BoolMsg>(topicName, ReceivePathStatus);

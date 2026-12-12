@@ -23,9 +23,11 @@ public class AStarPathVisualizer : MonoBehaviour {
 
         ros = ROSConnection.GetOrCreateInstance();
 
-        ros.Subscribe<PathMsg>(pathTopic, PathCallback);
+        if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS) {
+            ros.Subscribe<PathMsg>(pathTopic, PathCallback);
+            Debug.Log("A* Path Visualizer subscribed to " + pathTopic);
+        }
 
-        Debug.Log("A* Path Visualizer subscribed to " + pathTopic);
     }
 
     private void ConfigureLineRenderer() {

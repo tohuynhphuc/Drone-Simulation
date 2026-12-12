@@ -26,6 +26,7 @@ public class DronePickupZone : MonoBehaviour {
     }
 
     private void Update() {
+        if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS) return;
         if (Input.GetKeyDown(pickupKey)) {
             if (carriedObject == null) {
                 Pickup();

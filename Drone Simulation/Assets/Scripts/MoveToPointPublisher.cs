@@ -67,7 +67,7 @@ public class MoveToPointPublisher : MonoBehaviour
             nextPosePublishTime = Time.time + 1f / posePublishRate;
         }
 
-        if (Time.time >= nextGoalPublishTime)
+        if (Time.time >= nextGoalPublishTime && Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS)
         {
             // New persistent fixed-position system.
             if (hasFixedGoal)
