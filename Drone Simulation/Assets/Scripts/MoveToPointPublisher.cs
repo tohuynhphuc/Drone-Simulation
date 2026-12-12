@@ -46,7 +46,8 @@ public class MoveToPointPublisher : MonoBehaviour
 
         ros = ROSConnection.GetOrCreateInstance();
 
-        ros.RegisterPublisher<PointMsg>(goalTopic);
+        if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS)
+            ros.RegisterPublisher<PointMsg>(goalTopic);
         ros.RegisterPublisher<PoseStampedMsg>(poseTopic);
 
         isRosConnectionInitialized = true;
@@ -100,6 +101,7 @@ public class MoveToPointPublisher : MonoBehaviour
     /// <param name="targetPosition">Desired target position.</param>
     public void PublishGoal(Vector3 targetPosition)
     {
+        if (Manager.Instance.ModeROS != ROSConfiguration.AUTOMATIC_ROS) return;
         InitializeROS();
         if (!isRosConnectionInitialized) return;
 

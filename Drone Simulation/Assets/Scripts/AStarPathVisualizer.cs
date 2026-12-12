@@ -18,12 +18,10 @@ public class AStarPathVisualizer : MonoBehaviour {
 
     private void Start() {
         lineRenderer = GetComponent<LineRenderer>();
-
         ConfigureLineRenderer();
 
-        ros = ROSConnection.GetOrCreateInstance();
-
         if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS) {
+            ros = ROSConnection.GetOrCreateInstance();
             ros.Subscribe<PathMsg>(pathTopic, PathCallback);
             Debug.Log("A* Path Visualizer subscribed to " + pathTopic);
         }
@@ -59,8 +57,7 @@ public class AStarPathVisualizer : MonoBehaviour {
                     .position
                     .From<FLU>();
 
-            // Lift the line slightly so it doesn't
-            // visually intersect geometry.
+            // Lift the line slightly so it doesn't visually intersect geometry.
             unityPosition.y += verticalOffset;
 
             lineRenderer.SetPosition(i, unityPosition);
