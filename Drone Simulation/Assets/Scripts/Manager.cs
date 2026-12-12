@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine.Serialization;
 using UnityEngine;
 
-[RequireComponent(typeof(AStarGoalPublisher), typeof(PathDoneSubscriber))]
+// [RequireComponent(typeof(AStarGoalPublisher), typeof(PathDoneSubscriber))]
 public class Manager : MonoBehaviour
 {
     public static Manager Instance
@@ -25,7 +25,6 @@ public class Manager : MonoBehaviour
 
     [SerializeField] private MoveToPointPublisher moveToPointPublisher;
 
-    [FormerlySerializedAs("pickupZone")]
     [SerializeField] private DronePickupZone dronePickupZone;
 
     private AStarGoalPublisher aStarGoalPublisher;
@@ -52,18 +51,7 @@ public class Manager : MonoBehaviour
     private bool stageFailed = false;
     private bool deliverySucceeded = false;
 
-    public ROSConfiguration ModeROS
-    {
-        get
-        {
-            return modeROS;
-        }
-
-        set
-        {
-            modeROS = value;
-        }
-    }
+    public ROSConfiguration ModeROS => modeROS;
 
     private void Awake()
     {
