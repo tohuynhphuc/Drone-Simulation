@@ -10,13 +10,11 @@ from tf.transformations import euler_from_quaternion
 
 STOP_HORIZONTAL_TOLERANCE = 0.12
 STOP_VERTICAL_TOLERANCE = 0.08
-YAW_TOLERANCE = math.radians(5.0)
+# YAW_TOLERANCE = math.radians(2.0)
 
-DISTANCE_TO_SLOW_DOWN = 1.25
+DISTANCE_TO_SLOW_DOWN = 3
 
-MAX_HORIZONTAL_SPEED = 0.8
-MAX_VERTICAL_SPEED = 0.45
-MAX_YAW_COMMAND = 0.7
+# MAX_HORIZONTAL_SPEED = 0.8 MAX_VERTICAL_SPEED = 0.45 MAX_YAW_COMMAND = 0.7
 
 YAW_GAIN = 0.8
 VERTICAL_GAIN = 0.8
@@ -31,11 +29,22 @@ class MoveToPoint:
         self.last_arrived_goal = None
         self.last_arrived_time = rospy.Time(0)
 
-        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY, Twist, queue_size=1)
-        self.arrived_pub = rospy.Publisher(topics.ARRIVED, Bool, queue_size=1, latch=True)
+        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY,
+                                       Twist,
+                                       queue_size=1)
+        self.arrived_pub = rospy.Publisher(topics.ARRIVED,
+                                           Bool,
+                                           queue_size=1,
+                                           latch=True)
 
-        rospy.Subscriber(topics.MOVEMENT_GOAL, Point, self.goal_callback, queue_size=1)
-        rospy.Subscriber(topics.DRONE_POSE, PoseStamped, self.pose_callback, queue_size=1)
+        rospy.Subscriber(topics.MOVEMENT_GOAL,
+                         Point,
+                         self.goal_callback,
+                         queue_size=1)
+        rospy.Subscriber(topics.DRONE_POSE,
+                         PoseStamped,
+                         self.pose_callback,
+                         queue_size=1)
 
         rospy.Timer(rospy.Duration(0.05), self.update)
         self.arrived_pub.publish(Bool(data=False))
@@ -53,8 +62,7 @@ class MoveToPoint:
             if self.goal_distance(self.goal, new_goal) < 0.01:
                 return
 
-        # Avoid immediately rearming the exact same goal
-        # after arrival.
+        # Avoid immediately rearming the exact same goal after arrival.
         if self.last_arrived_goal is not None:
             since_arrival = (rospy.Time.now() -
                              self.last_arrived_time).to_sec()
@@ -69,10 +77,6 @@ class MoveToPoint:
 
         rospy.loginfo("New goal: x=%.2f y=%.2f z=%.2f", self.goal[0],
                       self.goal[1], self.goal[2])
-
-    # ============================================================
-    # MAIN CONTROLLER
-    # ============================================================
 
     def update(self, _event):
         if self.goal is None or self.pose is None:
@@ -115,8 +119,7 @@ class MoveToPoint:
         if horizontal_distance <= STOP_HORIZONTAL_TOLERANCE:
             cmd.linear.x = 0.0
             cmd.linear.y = 0.0
-            cmd.linear.z = self.clamp(VERTICAL_GAIN * dz, -MAX_VERTICAL_SPEED,
-                                      MAX_VERTICAL_SPEED)
+            cmd.linear.z = VERTICAL_GAIN * dz
 
             cmd.angular.z = 0.0
 
@@ -136,26 +139,16 @@ class MoveToPoint:
         current_yaw = self.get_current_yaw()
         yaw_error = self.normalize_angle(desired_yaw - current_yaw)
 
-        if abs(yaw_error) > YAW_TOLERANCE:
-            cmd.linear.x = 0.0
-            cmd.linear.y = 0.0
-            cmd.linear.z = 0.0
+        speed_scale = min(1.0, math.sqrt(horizontal_distance / DISTANCE_TO_SLOW_DOWN))
+        heading_scale = max(0.0, math.cos(yaw_error))
 
-            cmd.angular.z = self.clamp(YAW_GAIN * yaw_error, -MAX_YAW_COMMAND,
-                                       MAX_YAW_COMMAND)
-
-            self.cmd_pub.publish(cmd)
-            return
-
-        speed_scale = min(1.0, horizontal_distance / DISTANCE_TO_SLOW_DOWN)
-
-        cmd.linear.x = MAX_HORIZONTAL_SPEED * speed_scale
+        cmd.linear.x = speed_scale * heading_scale
         cmd.linear.y = 0.0
-        cmd.angular.z = 0.0
+
+        cmd.angular.z = YAW_GAIN * yaw_error
 
         if vertical_distance > STOP_VERTICAL_TOLERANCE:
-            cmd.linear.z = self.clamp(VERTICAL_GAIN * dz, -MAX_VERTICAL_SPEED,
-                                      MAX_VERTICAL_SPEED)
+            cmd.linear.z = VERTICAL_GAIN * dz
         else:
             cmd.linear.z = 0.0
 

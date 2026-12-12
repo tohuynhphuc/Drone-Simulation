@@ -864,6 +864,18 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 911173316}
     m_Modifications:
+    - target: {fileID: 1435833231864793697, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_Size.z
+      value: 2.0472689
+      objectReference: {fileID: 0}
+    - target: {fileID: 1435833231864793697, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_Center.x
+      value: 0.0000032484502
+      objectReference: {fileID: 0}
+    - target: {fileID: 1435833231864793697, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_Center.z
+      value: 0.96363974
+      objectReference: {fileID: 0}
     - target: {fileID: 1609829962470302593, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
       propertyPath: m_RootOrder
       value: 10
@@ -916,9 +928,25 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 3
       objectReference: {fileID: 0}
+    - target: {fileID: 2309249342311256466, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2534923571454396326, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
       propertyPath: m_Layer
       value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4050499323738406480, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_Size.z
+      value: 2.0082865
+      objectReference: {fileID: 0}
+    - target: {fileID: 4050499323738406480, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_Center.x
+      value: 0.0000032335245
+      objectReference: {fileID: 0}
+    - target: {fileID: 4050499323738406480, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
+      propertyPath: m_Center.z
+      value: 5.0258565
       objectReference: {fileID: 0}
     - target: {fileID: 5683264968997819094, guid: dafe2f44374925b4692cd6dbc587c068, type: 3}
       propertyPath: m_Layer
@@ -1912,7 +1940,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: modeROS
-      value: 0
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: pickupZone
@@ -6007,6 +6035,10 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 827417260}
     m_Modifications:
+    - target: {fileID: 1104722251196838752, guid: eb2cfde91ad31bf4bad84b2c70e9816e, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2553481404179805090, guid: eb2cfde91ad31bf4bad84b2c70e9816e, type: 3}
       propertyPath: m_RootOrder
       value: 1
@@ -11737,30 +11769,6 @@ PrefabInstance:
     - target: {fileID: 2528018916317293347, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
       propertyPath: m_Name
       value: Corridor Passthrough
-      objectReference: {fileID: 0}
-    - target: {fileID: 2528018916317293347, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
-      propertyPath: m_Layer
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 2528018916317293349, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
-      propertyPath: m_Layer
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 2528018916317293351, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
-      propertyPath: m_Layer
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 2528018916317293401, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
-      propertyPath: m_Layer
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 2528018916317293403, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
-      propertyPath: m_Layer
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 2528018916317293405, guid: c4470bf28fca8044dab507d047e88c69, type: 3}
-      propertyPath: m_Layer
-      value: 3
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c4470bf28fca8044dab507d047e88c69, type: 3}

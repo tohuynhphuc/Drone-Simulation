@@ -117,6 +117,10 @@ public class DroneFlightController : MonoBehaviour
             yawCommand = Mathf.Clamp((float)-command.angular.z, -1f, 1f);
         }
 
+        Vector2 horizontalCommand = Vector2.ClampMagnitude(new Vector2(forwardCommand, sidewaysCommand), 1f);
+        forwardCommand = horizontalCommand.x;
+        sidewaysCommand = horizontalCommand.y;
+
         UpdateFlightStatistics(forwardCommand, sidewaysCommand, verticalCommand, yawCommand);
 
         ControlRotation(forwardCommand, sidewaysCommand, yawCommand);
@@ -192,8 +196,8 @@ public class DroneFlightController : MonoBehaviour
         totalThrust = Mathf.Max(0f, totalThrust);
 
         /*
-         * Thrust always points out the top of the drone.
-         * When the drone tilts, this naturally creates horizontal movement.
+         * Thrust always points out the top of the drone. When the drone tilts, this naturally
+         * creates horizontal movement.
          */
         body.AddForce(transform.up * totalThrust);
     }
