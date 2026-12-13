@@ -6,13 +6,16 @@ public class DroneObstacleSensor : MonoBehaviour {
     [SerializeField] private float rangeMax = 3f;
     [SerializeField] private float travelRadius = 0.5f;
     [SerializeField] private float scanRate = 10f;
-    [SerializeField] private LayerMask obstacleMask;
+    [SerializeField] private float predictionTime = 0.2f;
+
+    private LayerMask obstacleMask;
 
     private ArticulationBody body;
     private float scanTimer;
 
     private void Start() {
         body = GetComponent<ArticulationBody>();
+        obstacleMask = LayerMask.GetMask("Map", "Obstacle");
     }
 
     private void Update() {
@@ -38,8 +41,9 @@ public class DroneObstacleSensor : MonoBehaviour {
             return;
         }
 
+        float travelDistance = velocity.magnitude * predictionTime;
         RaycastHit[] hits = Physics.SphereCastAll(center, travelRadius, velocity.normalized,
-            rangeMax, obstacleMask, QueryTriggerInteraction.Ignore);
+            travelDistance, obstacleMask, QueryTriggerInteraction.Ignore);
 
         foreach (RaycastHit hit in hits) {
             if (System.Array.IndexOf(nearby, hit.collider) >= 0) {
@@ -57,7 +61,7 @@ public class DroneObstacleSensor : MonoBehaviour {
         Gizmos.DrawWireSphere(center, travelRadius);
 
         if (body != null && body.velocity.sqrMagnitude >= 0.0001f) {
-            Vector3 end = center + body.velocity.normalized * rangeMax;
+            Vector3 end = center + body.velocity * predictionTime;
             Gizmos.DrawLine(center, end);
             Gizmos.DrawWireSphere(end, travelRadius);
         }
