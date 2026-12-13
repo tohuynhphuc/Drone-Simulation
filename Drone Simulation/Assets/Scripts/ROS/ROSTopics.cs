@@ -10,7 +10,6 @@ public static class ROSTopics {
     public const string CommandVelocity = "/drone/velocity";
     public const string AstarPath = "/drone/astar_path";
     public const string RrtPath = "/drone/rrt_path";
-    public const string Arrived = "/drone/arrived";
     public const string PathDone = "/drone/path_done";
     public const string ObstacleScan = "/drone/scan";
     public const string RvizGoal = "/move_base_simple/goal";

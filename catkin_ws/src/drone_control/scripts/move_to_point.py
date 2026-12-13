@@ -51,10 +51,6 @@ class MoveToPoint:
         self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY,
                                        Twist,
                                        queue_size=1)
-        self.arrived_pub = rospy.Publisher(topics.ARRIVED,
-                                           Bool,
-                                           queue_size=1,
-                                           latch=True)
         self.feedback = DroneFeedback()
 
         rospy.Subscriber(topics.MOVEMENT_GOAL,
@@ -107,7 +103,6 @@ class MoveToPoint:
         self.arrived = False
         self.brake_until = 0.0
         self.next_brake_time = 0.0
-        self.arrived_pub.publish(Bool(data=False))
         rospy.loginfo("New goal: " + str(goal))
 
     def update(self, _event):
@@ -133,7 +128,6 @@ class MoveToPoint:
             self.publish_stop()
             if not self.arrived:
                 self.arrived = True
-                self.arrived_pub.publish(Bool(data=True))
                 rospy.loginfo("Arrived and settled at " + str(self.goal))
 
             # Hold an active segment endpoint until the follower sends the next segment. Direct
@@ -146,7 +140,6 @@ class MoveToPoint:
 
         if self.arrived:
             self.arrived = False
-            self.arrived_pub.publish(Bool(data=False))
 
         cmd = Twist()
         if horizontal_distance > STOP_HORIZONTAL_TOLERANCE:
