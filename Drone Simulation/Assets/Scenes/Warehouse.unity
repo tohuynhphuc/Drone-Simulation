@@ -1940,7 +1940,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: modeROS
-      value: 2
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: pickupZone
@@ -10120,7 +10120,7 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 6075935952854798073, guid: f76547efa76f4384595c8ea73969b976, type: 3}
   m_PrefabInstance: {fileID: 989156556}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1593960109
+--- !u!114 &1593960112
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
