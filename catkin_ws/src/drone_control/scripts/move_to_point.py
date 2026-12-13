@@ -10,11 +10,11 @@ from nav_msgs.msg import Path
 from std_msgs.msg import Bool
 from tf.transformations import euler_from_quaternion
 from navigation_utils import (DroneFeedback, STOP_HORIZONTAL_TOLERANCE,
-                              STOP_VERTICAL_TOLERANCE, has_arrived, lookahead_point, xyz)
+                              STOP_VERTICAL_TOLERANCE, has_arrived,
+                              lookahead_point, xyz)
 
-
-DISTANCE_TO_SLOW_DOWN = 3.0
-FINAL_APPROACH_DISTANCE = 1.0
+DISTANCE_TO_SLOW_DOWN = 5.0
+FINAL_APPROACH_DISTANCE = 3.0
 YAW_GAIN = 0.8
 VERTICAL_GAIN = 0.8
 
@@ -41,16 +41,30 @@ class MoveToPoint:
         self.next_brake_time = 0.0
         self.lock = threading.Lock()
 
-        self.lookahead_distance = max(0.01, rospy.get_param("~lookahead_distance", 0.75))
-        self.face_travel_direction = rospy.get_param("~face_travel_direction", True)
-        self.enable_counter_braking = rospy.get_param("~enable_counter_braking", False)
+        self.lookahead_distance = max(
+            0.01, rospy.get_param("~lookahead_distance", 0.75))
+        self.face_travel_direction = rospy.get_param("~face_travel_direction",
+                                                     True)
+        self.enable_counter_braking = rospy.get_param(
+            "~enable_counter_braking", False)
 
-        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY, Twist, queue_size=1)
-        self.arrived_pub = rospy.Publisher(topics.ARRIVED, Bool, queue_size=1, latch=True)
+        self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY,
+                                       Twist,
+                                       queue_size=1)
+        self.arrived_pub = rospy.Publisher(topics.ARRIVED,
+                                           Bool,
+                                           queue_size=1,
+                                           latch=True)
         self.feedback = DroneFeedback()
 
-        rospy.Subscriber(topics.MOVEMENT_GOAL, Point, self.goal_callback, queue_size=1)
-        rospy.Subscriber(topics.PATH_SEGMENT, Path, self.segment_callback, queue_size=1)
+        rospy.Subscriber(topics.MOVEMENT_GOAL,
+                         Point,
+                         self.goal_callback,
+                         queue_size=1)
+        rospy.Subscriber(topics.PATH_SEGMENT,
+                         Path,
+                         self.segment_callback,
+                         queue_size=1)
         self.arrived_pub.publish(Bool(data=False))
         rospy.Timer(rospy.Duration(0.05), self.update)
 
@@ -60,18 +74,21 @@ class MoveToPoint:
         new_goal = xyz(msg)
         with self.lock:
             if self.segment_start is None:
-                if self.goal is not None and self.goal_distance(self.goal, new_goal) < 0.01:
+                if self.goal is not None and self.goal_distance(
+                        self.goal, new_goal) < 0.01:
                     return
                 if (self.last_arrived_goal is not None
                         and rospy.get_time() - self.last_arrived_time < 0.5
-                        and self.goal_distance(self.last_arrived_goal, new_goal) < 0.01):
+                        and self.goal_distance(self.last_arrived_goal,
+                                               new_goal) < 0.01):
                     return
 
             self.set_goal(new_goal, None)
 
     def segment_callback(self, msg):
         if len(msg.poses) != 2:
-            rospy.logwarn("Expected exactly two poses in the active path segment.")
+            rospy.logwarn(
+                "Expected exactly two poses in the active path segment.")
             return
 
         start = xyz(msg.poses[0].pose.position)
@@ -119,8 +136,8 @@ class MoveToPoint:
                 self.arrived_pub.publish(Bool(data=True))
                 rospy.loginfo("Arrived and settled at " + str(self.goal))
 
-            # Hold an active segment endpoint until the follower sends the next segment.
-            # Direct goals keep their original completion behavior.
+            # Hold an active segment endpoint until the follower sends the next segment. Direct
+            # goals keep their original completion behavior.
             if self.segment_start is None:
                 self.last_arrived_goal = self.goal
                 self.last_arrived_time = rospy.get_time()
@@ -153,7 +170,8 @@ class MoveToPoint:
                 and now >= self.next_brake_time):
             self.brake_until = now + BRAKE_DURATION
             self.next_brake_time = self.brake_until + BRAKE_COOLDOWN
-            rospy.loginfo("Active braking: speed=" + str(round(horizontal_speed, 2)) + " m/s")
+            rospy.loginfo("Active braking: speed=" +
+                          str(round(horizontal_speed, 2)) + " m/s")
 
         if now < self.brake_until:
             if horizontal_speed <= BRAKE_RELEASE_SPEED:
@@ -170,7 +188,8 @@ class MoveToPoint:
         braking_yaw = math.atan2(-velocity[1], -velocity[0])
         braking_angle = self.normalize_angle(braking_yaw - current_yaw)
         horizontal_speed = math.hypot(velocity[0], velocity[1])
-        braking_scale = min(1.0, BRAKE_GAIN * horizontal_speed / MAX_HORIZONTAL_SPEED)
+        braking_scale = min(
+            1.0, BRAKE_GAIN * horizontal_speed / MAX_HORIZONTAL_SPEED)
 
         cmd.linear.x = braking_scale * math.cos(braking_angle)
         cmd.linear.y = braking_scale * math.sin(braking_angle)
@@ -193,17 +212,18 @@ class MoveToPoint:
         movement_yaw = math.atan2(move_dy, move_dx)
         movement_angle = self.normalize_angle(movement_yaw - current_yaw)
 
-        # Slow down for the real endpoint, not the temporary lookahead target.
-        # A gentler linear cap near the endpoint helps the drone settle in tolerance.
-        speed_scale = min(1.0, math.sqrt(horizontal_distance / DISTANCE_TO_SLOW_DOWN),
-                          horizontal_distance / FINAL_APPROACH_DISTANCE)
+        # Slow down for the real endpoint, not the temporary lookahead target. A gentler linear cap
+        # near the endpoint helps the drone settle in tolerance.
+        speed_scale = min(
+            1.0, math.sqrt(horizontal_distance / DISTANCE_TO_SLOW_DOWN),
+            horizontal_distance / FINAL_APPROACH_DISTANCE)
 
         # FLU: positive x is forward, positive y is left.
         cmd.linear.x = speed_scale * math.cos(movement_angle)
         cmd.linear.y = speed_scale * math.sin(movement_angle)
 
-        # Follow the segment heading without rotating toward every lateral correction.
-        # Direct pickup/drop goals deliberately keep their existing orientation.
+        # Follow the segment heading without rotating toward every lateral correction. Direct
+        # pickup/drop goals deliberately keep their existing orientation.
         if self.face_travel_direction and self.segment_start is not None:
             segment_dx = self.goal[0] - self.segment_start[0]
             segment_dy = self.goal[1] - self.segment_start[1]
