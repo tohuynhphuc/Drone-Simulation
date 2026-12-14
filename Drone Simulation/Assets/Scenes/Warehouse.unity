@@ -1102,9 +1102,25 @@ MeshCollider:
   m_IsTrigger: 0
   m_Enabled: 1
   serializedVersion: 4
-  m_Convex: 0
+  m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 2350640362329545261, guid: 47d3a6d71ced34369a2486705351e016, type: 3}
+--- !u!54 &126075862
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 126075860}
+  serializedVersion: 2
+  m_Mass: 1
+  m_Drag: 0
+  m_AngularDrag: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
 --- !u!1001 &133689883
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2025,7 +2041,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: modeROS
-      value: 2
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: pickupZone
@@ -3906,7 +3922,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 47d3a6d71ced34369a2486705351e016, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 10.3
+      value: 10.48
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 47d3a6d71ced34369a2486705351e016, type: 3}
       propertyPath: m_LocalPosition.y
@@ -3914,7 +3930,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 47d3a6d71ced34369a2486705351e016, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 17.04
+      value: 17.65
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 47d3a6d71ced34369a2486705351e016, type: 3}
       propertyPath: m_LocalRotation.w
@@ -4370,18 +4386,18 @@ Transform:
   - {fileID: 1490190115}
   - {fileID: 525610488}
   - {fileID: 850197584}
-  - {fileID: 649025520}
   - {fileID: 668703793}
   - {fileID: 2102294843}
   - {fileID: 1485613677}
   - {fileID: 1701052781}
   - {fileID: 990186986}
-  - {fileID: 163918012}
   - {fileID: 161082399}
+  - {fileID: 163918012}
   - {fileID: 1577035672}
+  - {fileID: 649025520}
   - {fileID: 841826224}
-  - {fileID: 1241946741}
   - {fileID: 947722259}
+  - {fileID: 1241946741}
   - {fileID: 848237655}
   m_Father: {fileID: 1904755012}
   m_RootOrder: 0
