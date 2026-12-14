@@ -2,11 +2,14 @@
 
 import heapq
 import math
+import threading
 import rospy
 import ros_topics as topics
 
-from geometry_msgs.msg import PoseStamped
-from nav_msgs.msg import OccupancyGrid, Path
+from geometry_msgs.msg import Point, PoseStamped
+from nav_msgs.msg import GridCells, OccupancyGrid, Path
+from sensor_msgs.msg import PointCloud
+from temporary_obstacle_map import TemporaryObstacleMap
 
 
 class AStarPlanner:
@@ -21,9 +24,24 @@ class AStarPlanner:
         self.enable_simplification = rospy.get_param("~simplify_path", True)
         self.cruise_altitude = rospy.get_param("~cruise_altitude", 2.0)
 
+        self.obstacle_lock = threading.Lock()
+        self.temporary_map = TemporaryObstacleMap(
+            rospy.get_param("~obstacle_lifetime", 5.0),
+            self.cruise_altitude,
+            rospy.get_param("~obstacle_height_tolerance", 0.5),
+            rospy.get_param("~obstacle_clearance", 0.5),
+        )
+        self.temporary_map_pub = rospy.Publisher(
+            topics.TEMPORARY_OBSTACLE_MAP, GridCells, queue_size=1, latch=True
+        )
+
         self.map_sub = rospy.Subscriber(
             topics.MAP, OccupancyGrid, self.map_callback, queue_size=1
         )
+        self.obstacle_sub = rospy.Subscriber(
+            topics.OBSTACLE_POINTS, PointCloud, self.obstacle_callback, queue_size=1
+        )
+        self.obstacle_timer = rospy.Timer(rospy.Duration(0.25), self.expire_obstacles)
         self.pose_sub = rospy.Subscriber(
             topics.DRONE_POSE, PoseStamped, self.pose_callback, queue_size=1
         )
@@ -46,8 +64,54 @@ class AStarPlanner:
         )
 
     def map_callback(self, msg):
-        self.map_msg = msg
-        self.build_safe_grid()
+        with self.obstacle_lock:
+            self.map_msg = msg
+            self.build_safe_grid()
+            self.temporary_map.clear()
+            self.publish_temporary_map()
+
+    def obstacle_callback(self, msg):
+        with self.obstacle_lock:
+            if self.map_msg is None:
+                rospy.logwarn("Obstacle points received before the map is ready.")
+                return
+
+            if msg.header.frame_id != self.map_msg.header.frame_id:
+                rospy.logwarn("Obstacle point cloud frame does not match the map.")
+                return
+
+            now = rospy.get_time()
+            self.temporary_map.expire(now)
+            count = self.temporary_map.observe(msg.points, now, self.world_to_grid)
+            self.publish_temporary_map()
+            rospy.loginfo(
+                "Temporary obstacles: " + str(count) + " observed cells, "
+                + str(len(self.temporary_map.cells)) + " remembered cells."
+            )
+
+    def expire_obstacles(self, _event):
+        with self.obstacle_lock:
+            if self.map_msg is None:
+                return
+
+            count = self.temporary_map.expire(rospy.get_time())
+            if count > 0:
+                self.publish_temporary_map()
+                rospy.loginfo("Temporary obstacle cells expired: " + str(count))
+
+    def publish_temporary_map(self):
+        info = self.map_msg.info
+        msg = GridCells()
+        msg.header.stamp = rospy.Time.now()
+        msg.header.frame_id = self.map_msg.header.frame_id
+        msg.cell_width = info.resolution
+        msg.cell_height = info.resolution
+
+        for x, y in sorted(self.temporary_map.occupied_cells(info)):
+            world_x, world_y = self.grid_to_world(x, y)
+            msg.cells.append(Point(x=world_x, y=world_y, z=info.origin.position.z + 0.05))
+
+        self.temporary_map_pub.publish(msg)
 
     def pose_callback(self, msg):
         self.pose_msg = msg
