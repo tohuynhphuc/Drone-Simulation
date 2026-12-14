@@ -44,7 +44,7 @@ public class Manager : MonoBehaviour
 
     [SerializeField] private float settleTime = 0.5f;
 
-    [SerializeField] private float navigationTimeout = 60f;
+    [SerializeField] private float navigationTimeout = 180f;
 
     [SerializeField] private float dropReleaseHeight = 0.20f;
 

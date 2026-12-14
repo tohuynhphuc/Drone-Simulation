@@ -167,8 +167,7 @@ class AStarPlanner:
             if request.obstacles.header.frame_id != self.map_msg.header.frame_id:
                 return ReplanSegmentResponse(False, Path(), "Obstacle frame mismatch.")
 
-            if self.record_obstacle_cloud(request.obstacles) == 0:
-                return ReplanSegmentResponse(False, Path(), "No fresh flight-height obstacle cells.")
+            self.record_obstacle_cloud(request.obstacles)
 
             self.snapshot_obstacles()
             try:

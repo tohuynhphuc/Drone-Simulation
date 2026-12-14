@@ -2049,7 +2049,7 @@ PrefabInstance:
       objectReference: {fileID: 1400444921}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: navigationTimeout
-      value: 120
+      value: 180
       objectReference: {fileID: 0}
     - target: {fileID: 561764354620400280, guid: 25fdf78f20680c043bf684dce6fbf9e7, type: 3}
       propertyPath: pickupHoverHeight
