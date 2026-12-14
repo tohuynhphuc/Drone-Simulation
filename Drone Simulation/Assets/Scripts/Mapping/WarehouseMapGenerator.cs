@@ -36,7 +36,7 @@ public class WarehouseMapGenerator : MonoBehaviour {
     }
 
     /// <summary>
-    /// Generates the occupancy grid and expands obstacles by the safety margin.
+    /// Generates the raw occupancy grid. ROS applies navigation clearance.
     /// </summary>
     [ContextMenu("Generate Map")]
     public void GenerateMap() {
@@ -46,10 +46,10 @@ public class WarehouseMapGenerator : MonoBehaviour {
         occupiedGrid = new bool[gridWidth, gridHeight];
 
         ScanObstacles();
-        InflateObstacles();
+        // InflateObstacles(); // Inflation is handled by the ROS planner.
 
         Debug.Log($"Map generated: {gridWidth} x {gridHeight}, " +
-            $"occupied after safety margin: {CountOccupiedCells()}");
+            $"occupied cells: {CountOccupiedCells()}");
     }
 
     /// <summary>
