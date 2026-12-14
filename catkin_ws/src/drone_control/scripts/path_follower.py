@@ -148,9 +148,30 @@ class PathFollower:
             return
 
         self.replan_attempted = True
+        index = self.blocked_index
+        target = self.blocked_target
         try:
             rospy.wait_for_service(topics.REPLAN_SEGMENT, timeout=1.0)
-            response = self.replan(pose.position, Point(*self.blocked_target), self.blocked_cloud)
+            while True:
+                response = self.replan(pose.position, Point(*target), self.blocked_cloud)
+                if response.success or response.message != "Current waypoint is obstructed.":
+                    break
+
+                rospy.logwarn("Skipping obstructed waypoint " + str(index))
+                index += 1
+                if index >= len(self.path):
+                    # End navigation at the stopped position and release the brake without
+                    # moving toward the blocked destination.
+                    position = xyz(pose.position)
+                    self.path = self.path[:self.blocked_index] + [position]
+                    self.current_waypoint = len(self.path) - 1
+                    self.set_segment(position, position)
+                    self.publish_active_path()
+                    self.publish_segment()
+                    self.finish_path("Obstructed final waypoint accepted at the stopped position.")
+                    return
+
+                target = self.path[index]
         except (rospy.ROSException, rospy.ServiceException) as error:
             rospy.logwarn("Replanning service failed: " + str(error))
             return
@@ -160,9 +181,8 @@ class PathFollower:
             return
 
         detour = [xyz(p.pose.position) for p in response.path.poses]
-        index = self.blocked_index
-        self.path = self.path[:index] + detour + self.path[index + 1:]
-        self.current_waypoint = index + 1
+        self.path = self.path[:self.blocked_index] + detour + self.path[index + 1:]
+        self.current_waypoint = self.blocked_index + 1
         self.state = "FOLLOW_PATH"
         self.set_segment(detour[0], detour[1])
         self.publish_active_path()
@@ -215,10 +235,10 @@ class PathFollower:
 
         self.publish_segment()
 
-    def finish_path(self):
+    def finish_path(self, message="A* path complete; drone has settled at the destination."):
         self.state = "IDLE"
         self.publish_path_done(True)
-        rospy.loginfo("A* path complete; drone has settled at the destination.")
+        rospy.loginfo(message)
 
 
 if __name__ == "__main__":
