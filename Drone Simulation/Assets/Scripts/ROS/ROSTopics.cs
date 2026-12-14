@@ -9,6 +9,7 @@ public static class ROSTopics {
     public const string KeyboardVelocity = "/drone/cmd_keyboard_vel";
     public const string CommandVelocity = "/drone/velocity";
     public const string AstarPath = "/drone/astar_path";
+    public const string ActivePath = "/drone/active_path";
     public const string RrtPath = "/drone/rrt_path";
     public const string PathDone = "/drone/path_done";
     public const string ObstaclePoints = "/drone/obstacle_points";

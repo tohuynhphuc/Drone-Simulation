@@ -20,8 +20,8 @@ public class AStarPathVisualizer : MonoBehaviour
         if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS)
         {
             ros = ROSConnection.GetOrCreateInstance();
-            ros.Subscribe<PathMsg>(ROSTopics.AstarPath, PathCallback);
-            Debug.Log("A* Path Visualizer subscribed to " + ROSTopics.AstarPath);
+            ros.Subscribe<PathMsg>(ROSTopics.ActivePath, PathCallback);
+            Debug.Log("Active path visualizer subscribed to " + ROSTopics.ActivePath);
         }
 
     }
@@ -50,7 +50,7 @@ public class AStarPathVisualizer : MonoBehaviour
             lineRenderer.SetPosition(i, pathVertexPosition);
         }
 
-        Debug.Log("Displayed A* path with " + msg.poses.Length + " points.");
+        Debug.Log("Displayed active path with " + msg.poses.Length + " points.");
     }
 
     public void ClearPath()

@@ -33,6 +33,7 @@ class PathFollower:
         self.cruise_altitude = rospy.get_param("~cruise_altitude", 2.0)
 
         self.segment_pub = rospy.Publisher(topics.PATH_SEGMENT, Path, queue_size=1)
+        self.active_path_pub = rospy.Publisher(topics.ACTIVE_PATH, Path, queue_size=1, latch=True)
         self.path_done_pub = rospy.Publisher(topics.PATH_DONE, Bool, queue_size=1, latch=True)
         self.feedback = DroneFeedback()
 
@@ -64,6 +65,7 @@ class PathFollower:
             self.segment_end = None
             self.segment_stamp = None
             self.publish_path_done(False)
+            self.publish_active_path()
             rospy.loginfo("New A* path: " + str(len(self.path)) + " waypoints")
 
     def set_segment(self, start, end):
@@ -72,18 +74,26 @@ class PathFollower:
         self.segment_stamp = rospy.Time.now()
 
     def publish_segment(self):
+        self.segment_pub.publish(self.make_path((self.segment_start, self.segment_end),
+                                                self.segment_stamp))
+
+    def publish_active_path(self):
+        self.active_path_pub.publish(self.make_path(self.path, rospy.Time.now()))
+
+    @staticmethod
+    def make_path(points, stamp):
         msg = Path()
         msg.header.frame_id = "map"
-        msg.header.stamp = self.segment_stamp
+        msg.header.stamp = stamp
 
-        for point in (self.segment_start, self.segment_end):
+        for point in points:
             pose = PoseStamped()
             pose.header = msg.header
             pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = point
             pose.pose.orientation.w = 1.0
             msg.poses.append(pose)
 
-        self.segment_pub.publish(msg)
+        return msg
 
     def obstacle_callback(self, msg):
         with self.lock:
@@ -155,6 +165,7 @@ class PathFollower:
         self.current_waypoint = index + 1
         self.state = "FOLLOW_PATH"
         self.set_segment(detour[0], detour[1])
+        self.publish_active_path()
         self.publish_segment()
         rospy.loginfo("Detour inserted; resuming toward the original waypoint.")
 
