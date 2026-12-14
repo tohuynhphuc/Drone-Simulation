@@ -52,6 +52,8 @@ public class DroneFlightController : MonoBehaviour
     private bool isHoldingPosition;
     private Vector2 holdPosition;
 
+    public bool IsEmergencyBraking { get; private set; }
+
     private float previousHorizontalSpeed;
     private bool wasCommandActive;
     private bool measuringStop;
@@ -111,6 +113,28 @@ public class DroneFlightController : MonoBehaviour
         lastCommandTime = Time.time;
     }
 
+    public void EmergencyBrake()
+    {
+        IsEmergencyBraking = true;
+        targetYaw = transform.eulerAngles.y;
+    }
+
+    public void ResumeMovement()
+    {
+        if (!IsEmergencyBraking) return;
+        IsEmergencyBraking = false;
+        Debug.Log("Emergency brake released.");
+    }
+
+    private void Update()
+    {
+        // Temporary manual release for obstacle braking tests.
+        if (Input.GetKeyDown(KeyCode.O))
+        {
+            ResumeMovement();
+        }
+    }
+
     private void FixedUpdate()
     {
         float forwardCommand = 0f;
@@ -118,7 +142,7 @@ public class DroneFlightController : MonoBehaviour
         float verticalCommand = 0f;
         float yawCommand = 0f;
 
-        if (Time.time - lastCommandTime <= commandTimeout)
+        if (!IsEmergencyBraking && Time.time - lastCommandTime <= commandTimeout)
         {
             forwardCommand = Mathf.Clamp((float)command.linear.x, -1f, 1f);
             sidewaysCommand = Mathf.Clamp((float)command.linear.y, -1f, 1f);

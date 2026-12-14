@@ -11,10 +11,12 @@ public class DroneObstacleSensor : MonoBehaviour {
     private LayerMask obstacleMask;
 
     private ArticulationBody body;
+    private DroneFlightController controller;
     private float scanTimer;
 
     private void Start() {
         body = GetComponent<ArticulationBody>();
+        controller = GetComponent<DroneFlightController>();
         obstacleMask = LayerMask.GetMask("Map", "Obstacle");
     }
 
@@ -28,13 +30,11 @@ public class DroneObstacleSensor : MonoBehaviour {
     }
 
     private void DetectObstacles() {
+        if (controller.IsEmergencyBraking) return;
+
         Vector3 center = transform.position;
         Collider[] nearby = Physics.OverlapSphere(center, rangeMax, obstacleMask,
             QueryTriggerInteraction.Ignore);
-
-        foreach (Collider obstacle in nearby) {
-            Debug.Log("Obstacle detected: " + obstacle.gameObject.name);
-        }
 
         Vector3 velocity = body.velocity;
         if (nearby.Length == 0 || velocity.sqrMagnitude < 0.0001f) {
@@ -48,6 +48,8 @@ public class DroneObstacleSensor : MonoBehaviour {
         foreach (RaycastHit hit in hits) {
             if (System.Array.IndexOf(nearby, hit.collider) >= 0) {
                 Debug.LogWarning("EMERGENCY BRAKE: " + hit.collider.gameObject.name);
+                controller.EmergencyBrake();
+                return;
             }
         }
     }
