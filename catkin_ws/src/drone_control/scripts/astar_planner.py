@@ -7,8 +7,9 @@ import rospy
 import ros_topics as topics
 
 from geometry_msgs.msg import Point, PoseStamped
-from nav_msgs.msg import GridCells, OccupancyGrid, Path
+from nav_msgs.msg import OccupancyGrid, Path
 from sensor_msgs.msg import PointCloud
+from visualization_msgs.msg import Marker
 from temporary_obstacle_map import TemporaryObstacleMap
 
 
@@ -32,7 +33,7 @@ class AStarPlanner:
             rospy.get_param("~obstacle_clearance", 0.5),
         )
         self.temporary_map_pub = rospy.Publisher(
-            topics.TEMPORARY_OBSTACLE_MAP, GridCells, queue_size=1, latch=True
+            topics.TEMPORARY_OBSTACLE_MAP, Marker, queue_size=1, latch=True
         )
 
         self.map_sub = rospy.Subscriber(
@@ -101,15 +102,25 @@ class AStarPlanner:
 
     def publish_temporary_map(self):
         info = self.map_msg.info
-        msg = GridCells()
+        msg = Marker()
         msg.header.stamp = rospy.Time.now()
         msg.header.frame_id = self.map_msg.header.frame_id
-        msg.cell_width = info.resolution
-        msg.cell_height = info.resolution
+        msg.ns = "temporary_obstacles"
+        msg.id = 0
+        msg.type = Marker.CUBE_LIST
+        msg.pose.orientation.w = 1.0
+        msg.scale.x = info.resolution
+        msg.scale.y = info.resolution
+        msg.scale.z = 0.05
+        msg.color.r = 1.0
+        msg.color.g = 100.0 / 255.0
+        msg.color.a = 0.8
 
         for x, y in sorted(self.temporary_map.occupied_cells(info)):
             world_x, world_y = self.grid_to_world(x, y)
-            msg.cells.append(Point(x=world_x, y=world_y, z=info.origin.position.z + 0.05))
+            msg.points.append(Point(x=world_x, y=world_y, z=info.origin.position.z + 0.05))
+
+        msg.action = Marker.ADD if msg.points else Marker.DELETE
 
         self.temporary_map_pub.publish(msg)
 
