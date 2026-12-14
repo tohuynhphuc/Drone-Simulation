@@ -17,7 +17,7 @@ public class DroneObstacleSensor : MonoBehaviour {
     private void Start() {
         body = GetComponent<ArticulationBody>();
         controller = GetComponent<DroneFlightController>();
-        obstacleMask = LayerMask.GetMask("Map", "Obstacle");
+        obstacleMask = LayerMask.GetMask("Obstacle");
     }
 
     private void Update() {

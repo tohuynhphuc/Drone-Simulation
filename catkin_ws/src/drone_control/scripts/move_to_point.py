@@ -61,7 +61,6 @@ class MoveToPoint:
                          Path,
                          self.segment_callback,
                          queue_size=1)
-        self.arrived_pub.publish(Bool(data=False))
         rospy.Timer(rospy.Duration(0.05), self.update)
 
         rospy.loginfo("Omnidirectional move_to_point controller started.")
