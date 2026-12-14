@@ -126,15 +126,6 @@ public class DroneFlightController : MonoBehaviour
         Debug.Log("Emergency brake released.");
     }
 
-    private void Update()
-    {
-        // Temporary manual release for obstacle braking tests.
-        if (Input.GetKeyDown(KeyCode.O))
-        {
-            ResumeMovement();
-        }
-    }
-
     private void FixedUpdate()
     {
         float forwardCommand = 0f;

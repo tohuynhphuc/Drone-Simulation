@@ -19,6 +19,7 @@ class AStarPlanner:
         self.map_msg = None
         self.pose_msg = None
         self.safe_grid = None
+        self.planning_obstacles = frozenset()
         self.max_occupancy = rospy.get_param("~max_occupancy", 50)
         self.unknown_is_free = rospy.get_param("~unknown_is_free", False)
         self.clearance_m = rospy.get_param("~clearance_m", 0.25)
@@ -128,6 +129,23 @@ class AStarPlanner:
         self.pose_msg = msg
 
     def goal_callback(self, msg):
+        # Serialize planning with map updates and other goals.
+        with self.obstacle_lock:
+            if self.map_msg is not None:
+                if self.temporary_map.expire(rospy.get_time()) > 0:
+                    self.publish_temporary_map()
+
+                # Use the same obstacle snapshot for the whole search and simplification.
+                self.planning_obstacles = frozenset(
+                    self.temporary_map.occupied_cells(self.map_msg.info)
+                )
+
+            try:
+                self.plan_goal(msg)
+            finally:
+                self.planning_obstacles = frozenset()
+
+    def plan_goal(self, msg):
         if self.map_msg is None:
             rospy.logwarn("A*: waiting for " + topics.MAP + ".")
             return
@@ -138,7 +156,8 @@ class AStarPlanner:
             rospy.logwarn("A*: waiting for " + topics.DRONE_POSE + ".")
             return
 
-        start_world_pos = (self.pose_msg.pose.position.x, self.pose_msg.pose.position.y)
+        position = self.pose_msg.pose.position
+        start_world_pos = (position.x, position.y)
         goal_world_pos = (msg.pose.position.x, msg.pose.position.y)
 
         start_grid_pos = self.world_to_grid(*start_world_pos)
@@ -176,7 +195,8 @@ class AStarPlanner:
             )
 
         rospy.loginfo(
-            "A*: planning from " + str(start_grid_pos) + " to " + str(goal_grid_pos) + "."
+            "A*: planning from " + str(start_grid_pos) + " to " + str(goal_grid_pos)
+            + " with " + str(len(self.planning_obstacles)) + " temporary blocked cells."
         )
 
         # Run A*
@@ -377,7 +397,7 @@ class AStarPlanner:
         if x < 0 or x >= info.width or y < 0 or y >= info.height:
             return False
 
-        return self.safe_grid[y * info.width + x]
+        return self.safe_grid[y * info.width + x] and (x, y) not in self.planning_obstacles
 
     def find_nearest_safe_cell(self, cell, max_radius=30):
         if self.is_safe_grid(*cell):
