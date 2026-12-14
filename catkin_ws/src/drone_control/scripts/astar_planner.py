@@ -196,6 +196,18 @@ class AStarPlanner:
         else:
             departures = self.safe_departures(start_xy, start_cell)
 
+        rospy.loginfo("A*: recovery start=" + str(start_cell) + ", target=" + str(goal_cell)
+                      + ", candidate departures=" + str(departures))
+        if not departures:
+            x, y = start_cell
+            if start_cell in self.temporary_map.cells:
+                reason = "Drone is inside a measured temporary obstacle cell."
+            elif not self.safe_grid[y * self.map_msg.info.width + x]:
+                reason = "Drone is inside the blocked static safety grid."
+            else:
+                reason = "No acceptable cardinal neighboring cell."
+            return ReplanSegmentResponse(False, Path(), "No safe departure: " + reason)
+
         for departure in departures:
             cells = self.plan(departure, goal_cell)
             if not cells:
@@ -218,7 +230,7 @@ class AStarPlanner:
             rospy.loginfo("A*: detour contains " + str(len(points)) + " waypoints.")
             return ReplanSegmentResponse(True, path, "")
 
-        return ReplanSegmentResponse(False, Path(), "No safe departure or detour.")
+        return ReplanSegmentResponse(False, Path(), "No safe detour: A* could not reach the waypoint.")
 
     def safe_departures(self, start_xy, start_cell):
         # Only leave an inflated-only start cell through a safe cardinal neighbor.
