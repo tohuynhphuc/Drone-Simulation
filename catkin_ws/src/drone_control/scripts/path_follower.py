@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 
+import math
 import threading
 
 import rospy
 import ros_topics as topics
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import Point, PoseStamped
 from nav_msgs.msg import Path
+from sensor_msgs.msg import PointCloud
 from std_msgs.msg import Bool
-from navigation_utils import DroneFeedback, has_arrived, xyz
+from drone_control.srv import ReplanSegment
+from navigation_utils import (DroneFeedback, STOP_HORIZONTAL_SPEED, STOP_VERTICAL_SPEED,
+                              has_arrived, xyz)
 
 
 class PathFollower:
@@ -20,6 +24,11 @@ class PathFollower:
         self.segment_end = None
         self.segment_stamp = None
         self.lock = threading.Lock()
+        self.blocked_cloud = None
+        self.blocked_index = None
+        self.blocked_target = None
+        self.stopped_since = None
+        self.replan_attempted = False
 
         self.cruise_altitude = rospy.get_param("~cruise_altitude", 2.0)
 
@@ -27,7 +36,9 @@ class PathFollower:
         self.path_done_pub = rospy.Publisher(topics.PATH_DONE, Bool, queue_size=1, latch=True)
         self.feedback = DroneFeedback()
 
+        self.replan = rospy.ServiceProxy(topics.REPLAN_SEGMENT, ReplanSegment)
         rospy.Subscriber(topics.ASTAR_PATH, Path, self.path_callback, queue_size=1)
+        rospy.Subscriber(topics.OBSTACLE_POINTS, PointCloud, self.obstacle_callback, queue_size=1)
         self.publish_path_done(False)
         rospy.Timer(rospy.Duration(0.1), self.update)
 
@@ -42,6 +53,9 @@ class PathFollower:
             return
 
         with self.lock:
+            if self.state == "BLOCKED":
+                rospy.logwarn("Ignoring new mission path while obstacle recovery is blocked.")
+                return
             self.path = [(p.pose.position.x, p.pose.position.y, self.cruise_altitude)
                          for p in msg.poses]
             self.current_waypoint = 0
@@ -71,9 +85,85 @@ class PathFollower:
 
         self.segment_pub.publish(msg)
 
+    def obstacle_callback(self, msg):
+        with self.lock:
+            if self.state == "BLOCKED":
+                return
+
+            self.blocked_cloud = msg
+            self.blocked_target = None
+            self.blocked_index = None
+            if self.state in ("JOIN_PATH", "FOLLOW_PATH"):
+                self.blocked_index = self.current_waypoint
+                self.blocked_target = self.segment_end
+
+            self.state = "BLOCKED"
+            self.stopped_since = None
+            self.replan_attempted = False
+            self.publish_pause()
+            rospy.logwarn("Path follower blocked by an obstacle.")
+
+    def publish_pause(self):
+        msg = Path()
+        msg.header.frame_id = "map"
+        msg.header.stamp = rospy.Time.now()
+        self.segment_pub.publish(msg)
+
+    def recover_path(self):
+        self.publish_pause()
+        if self.replan_attempted:
+            return
+
+        if self.blocked_target is None:
+            self.replan_attempted = True
+            rospy.logwarn("Obstacle blocked a direct or vertical movement; remaining stopped.")
+            return
+
+        feedback = self.feedback.read()
+        if feedback is None:
+            self.stopped_since = None
+            return
+
+        pose, velocity = feedback
+        if (math.hypot(velocity[0], velocity[1]) > STOP_HORIZONTAL_SPEED
+                or abs(velocity[2]) > STOP_VERTICAL_SPEED):
+            self.stopped_since = None
+            return
+
+        now = rospy.get_time()
+        if self.stopped_since is None:
+            self.stopped_since = now
+            return
+        if now - self.stopped_since < 0.2:
+            return
+
+        self.replan_attempted = True
+        try:
+            rospy.wait_for_service(topics.REPLAN_SEGMENT, timeout=1.0)
+            response = self.replan(pose.position, Point(*self.blocked_target), self.blocked_cloud)
+        except (rospy.ROSException, rospy.ServiceException) as error:
+            rospy.logwarn("Replanning service failed: " + str(error))
+            return
+
+        if not response.success or len(response.path.poses) < 2:
+            rospy.logwarn("Remaining stopped: " + response.message)
+            return
+
+        detour = [xyz(p.pose.position) for p in response.path.poses]
+        index = self.blocked_index
+        self.path = self.path[:index] + detour + self.path[index + 1:]
+        self.current_waypoint = index + 1
+        self.state = "FOLLOW_PATH"
+        self.set_segment(detour[0], detour[1])
+        self.publish_segment()
+        rospy.loginfo("Detour inserted; resuming toward the original waypoint.")
+
     def update(self, _event):
         with self.lock:
-            self.follow_path()
+            if self.state == "BLOCKED":
+                self.recover_path()
+            else:
+                self.follow_path()
 
     def follow_path(self):
         if self.state == "IDLE":

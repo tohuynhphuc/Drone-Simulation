@@ -12,6 +12,7 @@ public static class ROSTopics {
     public const string RrtPath = "/drone/rrt_path";
     public const string PathDone = "/drone/path_done";
     public const string ObstaclePoints = "/drone/obstacle_points";
+    public const string Resume = "/drone/resume";
     public const string RvizGoal = "/move_base_simple/goal";
 
 }

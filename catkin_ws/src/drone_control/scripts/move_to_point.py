@@ -5,9 +5,8 @@ import threading
 
 import rospy
 import ros_topics as topics
-from geometry_msgs.msg import Point, Twist
+from geometry_msgs.msg import Point, Twist, TwistStamped
 from nav_msgs.msg import Path
-from std_msgs.msg import Bool
 from tf.transformations import euler_from_quaternion
 from navigation_utils import (DroneFeedback, STOP_HORIZONTAL_TOLERANCE,
                               STOP_VERTICAL_TOLERANCE, has_arrived,
@@ -40,6 +39,8 @@ class MoveToPoint:
         self.brake_until = 0.0
         self.next_brake_time = 0.0
         self.lock = threading.Lock()
+        self.paused = False
+        self.resume_pending = False
 
         self.lookahead_distance = max(
             0.01, rospy.get_param("~lookahead_distance", 0.75))
@@ -49,8 +50,9 @@ class MoveToPoint:
             "~enable_counter_braking", False)
 
         self.cmd_pub = rospy.Publisher(topics.COMMAND_VELOCITY,
-                                       Twist,
+                                       TwistStamped,
                                        queue_size=1)
+        self.resume_pub = rospy.Publisher(topics.RESUME, TwistStamped, queue_size=1)
         self.feedback = DroneFeedback()
 
         rospy.Subscriber(topics.MOVEMENT_GOAL,
@@ -68,6 +70,8 @@ class MoveToPoint:
     def goal_callback(self, msg):
         new_goal = xyz(msg)
         with self.lock:
+            if self.paused or self.resume_pending:
+                return
             if self.segment_start is None:
                 if self.goal is not None and self.goal_distance(
                         self.goal, new_goal) < 0.01:
@@ -81,6 +85,16 @@ class MoveToPoint:
             self.set_goal(new_goal, None)
 
     def segment_callback(self, msg):
+        if not msg.poses:
+            with self.lock:
+                self.paused = True
+                self.resume_pending = False
+                self.goal = None
+                self.segment_start = None
+                self.brake_until = 0.0
+                self.publish_stop()
+            return
+
         if len(msg.poses) != 2:
             rospy.logwarn(
                 "Expected exactly two poses in the active path segment.")
@@ -94,6 +108,9 @@ class MoveToPoint:
             if key == self.last_segment_key:
                 return
             self.last_segment_key = key
+            if self.paused:
+                self.resume_pending = True
+                self.paused = False
             self.set_goal(end, start)
 
     def set_goal(self, goal, segment_start):
@@ -110,7 +127,7 @@ class MoveToPoint:
 
     def update_command(self):
         feedback = self.feedback.read()
-        if self.goal is None or feedback is None:
+        if self.paused or self.goal is None or feedback is None:
             self.brake_until = 0.0
             self.publish_stop()
             return
@@ -124,7 +141,7 @@ class MoveToPoint:
 
         if has_arrived(position, self.goal, velocity):
             self.brake_until = 0.0
-            self.publish_stop()
+            self.publish_command(Twist())
             if not self.arrived:
                 self.arrived = True
                 rospy.loginfo("Arrived and settled at " + str(self.goal))
@@ -150,7 +167,7 @@ class MoveToPoint:
         # Unity now handles braking and position holding for zero horizontal commands.
         if self.enable_counter_braking:
             self.control_braking(cmd, pose, velocity, horizontal_distance)
-        self.cmd_pub.publish(cmd)
+        self.publish_command(cmd)
 
     def control_braking(self, cmd, pose, velocity, horizontal_distance):
         now = rospy.get_time()
@@ -224,8 +241,22 @@ class MoveToPoint:
                 yaw_error = self.normalize_angle(desired_yaw - current_yaw)
                 cmd.angular.z = self.clamp(YAW_GAIN * yaw_error)
 
+    def publish_command(self, cmd, allow_resume=True):
+        msg = TwistStamped()
+        msg.header.stamp = rospy.Time.now()
+        msg.header.frame_id = "base_link"
+        msg.twist = cmd
+
+        if allow_resume and self.resume_pending:
+            # Send the first valid detour command together with the release.
+            self.resume_pub.publish(msg)
+            self.resume_pending = False
+            rospy.loginfo("Sent emergency brake release with detour command.")
+        else:
+            self.cmd_pub.publish(msg)
+
     def publish_stop(self):
-        self.cmd_pub.publish(Twist())
+        self.publish_command(Twist(), allow_resume=False)
 
     @staticmethod
     def normalize_angle(angle):

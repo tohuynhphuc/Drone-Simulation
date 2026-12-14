@@ -1,0 +1,7 @@
+geometry_msgs/Point start
+geometry_msgs/Point goal
+sensor_msgs/PointCloud obstacles
+---
+bool success
+nav_msgs/Path path
+string message

@@ -48,6 +48,8 @@ public class DroneFlightController : MonoBehaviour
     private float totalMass;
     private float targetYaw;
     private float lastCommandTime;
+    private ulong lastCommandStamp;
+    private ulong brakeStamp;
 
     private bool isHoldingPosition;
     private Vector2 holdPosition;
@@ -79,7 +81,11 @@ public class DroneFlightController : MonoBehaviour
         if (Manager.Instance.ModeROS != ROSConfiguration.MANUAL_LOCAL)
         {
             ros = ROSConnection.GetOrCreateInstance();
-            ros.Subscribe<TwistMsg>(ROSTopics.CommandVelocity, ReceiveCommand);
+            ros.Subscribe<TwistStampedMsg>(ROSTopics.CommandVelocity, ReceiveStampedCommand);
+            if (Manager.Instance.ModeROS == ROSConfiguration.AUTOMATIC_ROS)
+            {
+                ros.Subscribe<TwistStampedMsg>(ROSTopics.Resume, ReceiveResume);
+            }
         }
 
         command = new TwistMsg();
@@ -113,9 +119,36 @@ public class DroneFlightController : MonoBehaviour
         lastCommandTime = Time.time;
     }
 
+    private ulong CommandStamp(TwistStampedMsg message)
+    {
+        return (ulong)message.header.stamp.sec * 1000000000UL + message.header.stamp.nanosec;
+    }
+
+    private void ReceiveStampedCommand(TwistStampedMsg message)
+    {
+        ulong stamp = CommandStamp(message);
+        if (IsEmergencyBraking || stamp <= lastCommandStamp) return;
+        lastCommandStamp = stamp;
+        ReceiveCommand(message.twist);
+    }
+
+    private void ReceiveResume(TwistStampedMsg message)
+    {
+        ulong stamp = CommandStamp(message);
+        if (!IsEmergencyBraking || stamp <= brakeStamp || stamp <= lastCommandStamp) return;
+
+        // Install the detour command before releasing the brake. Discard older buffered commands.
+        lastCommandStamp = stamp;
+        ReceiveCommand(message.twist);
+        ResumeMovement();
+    }
+
     public void EmergencyBrake()
     {
         IsEmergencyBraking = true;
+        brakeStamp = (ulong)System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1000000UL;
+        command = new TwistMsg();
+        lastCommandTime = -999f;
         targetYaw = transform.eulerAngles.y;
     }
 

@@ -11,6 +11,7 @@ from nav_msgs.msg import OccupancyGrid, Path
 from sensor_msgs.msg import PointCloud
 from visualization_msgs.msg import Marker
 from temporary_obstacle_map import TemporaryObstacleMap
+from drone_control.srv import ReplanSegment, ReplanSegmentResponse
 
 
 class AStarPlanner:
@@ -60,6 +61,10 @@ class AStarPlanner:
             topics.ASTAR_PATH, Path, queue_size=1, latch=True
         )
 
+        self.replan_service = rospy.Service(
+            topics.REPLAN_SEGMENT, ReplanSegment, self.replan_segment
+        )
+
         rospy.loginfo(
             "A* planner started. clearance=" + format(self.clearance_m, ".2f")
             + "m simplify=" + str(self.enable_simplification)
@@ -82,14 +87,22 @@ class AStarPlanner:
                 rospy.logwarn("Obstacle point cloud frame does not match the map.")
                 return
 
-            now = rospy.get_time()
-            self.temporary_map.expire(now)
-            count = self.temporary_map.observe(msg.points, now, self.world_to_grid)
-            self.publish_temporary_map()
-            rospy.loginfo(
-                "Temporary obstacles: " + str(count) + " observed cells, "
-                + str(len(self.temporary_map.cells)) + " remembered cells."
-            )
+            self.record_obstacle_cloud(msg)
+
+    def record_obstacle_cloud(self, msg):
+        now = rospy.get_time()
+        self.temporary_map.expire(now)
+        observed_at = msg.header.stamp.to_sec() or now
+        count = 0
+        if observed_at <= now + 1.0 and observed_at + self.temporary_map.lifetime > now:
+            count = self.temporary_map.observe(msg.points, observed_at, self.world_to_grid)
+
+        self.publish_temporary_map()
+        rospy.loginfo(
+            "Temporary obstacles: " + str(count) + " observed cells, "
+            + str(len(self.temporary_map.cells)) + " remembered cells."
+        )
+        return count
 
     def expire_obstacles(self, _event):
         with self.obstacle_lock:
@@ -128,22 +141,107 @@ class AStarPlanner:
     def pose_callback(self, msg):
         self.pose_msg = msg
 
+    def snapshot_obstacles(self):
+        if self.temporary_map.expire(rospy.get_time()) > 0:
+            self.publish_temporary_map()
+        self.planning_obstacles = frozenset(
+            self.temporary_map.occupied_cells(self.map_msg.info)
+        )
+
     def goal_callback(self, msg):
         # Serialize planning with map updates and other goals.
         with self.obstacle_lock:
             if self.map_msg is not None:
-                if self.temporary_map.expire(rospy.get_time()) > 0:
-                    self.publish_temporary_map()
-
-                # Use the same obstacle snapshot for the whole search and simplification.
-                self.planning_obstacles = frozenset(
-                    self.temporary_map.occupied_cells(self.map_msg.info)
-                )
+                self.snapshot_obstacles()
 
             try:
                 self.plan_goal(msg)
             finally:
                 self.planning_obstacles = frozenset()
+
+    def replan_segment(self, request):
+        with self.obstacle_lock:
+            if self.map_msg is None or self.safe_grid is None:
+                return ReplanSegmentResponse(False, Path(), "Map is not ready.")
+
+            if request.obstacles.header.frame_id != self.map_msg.header.frame_id:
+                return ReplanSegmentResponse(False, Path(), "Obstacle frame mismatch.")
+
+            if self.record_obstacle_cloud(request.obstacles) == 0:
+                return ReplanSegmentResponse(False, Path(), "No fresh flight-height obstacle cells.")
+
+            self.snapshot_obstacles()
+            try:
+                return self.plan_detour(request.start, request.goal)
+            finally:
+                self.planning_obstacles = frozenset()
+
+    def plan_detour(self, start, goal):
+        if (abs(start.z - self.cruise_altitude) > self.temporary_map.height_tolerance
+                or abs(goal.z - self.cruise_altitude) > 0.08):
+            return ReplanSegmentResponse(False, Path(), "Vertical recovery is not supported.")
+
+        start_xy = (start.x, start.y)
+        goal_xy = (goal.x, goal.y)
+        start_cell = self.world_to_grid(*start_xy)
+        goal_cell = self.world_to_grid(*goal_xy)
+
+        if start_cell is None or goal_cell is None:
+            return ReplanSegmentResponse(False, Path(), "Start or waypoint is outside the map.")
+        if not self.is_safe_grid(*goal_cell):
+            return ReplanSegmentResponse(False, Path(), "Current waypoint is obstructed.")
+
+        if self.is_safe_grid(*start_cell):
+            departures = [start_cell]
+        else:
+            departures = self.safe_departures(start_xy, start_cell)
+
+        for departure in departures:
+            cells = self.plan(departure, goal_cell)
+            if not cells:
+                continue
+
+            points = [self.grid_to_world(*cell) for cell in cells]
+            points.append(goal_xy)
+            if departure == start_cell:
+                points.insert(0, start_xy)
+
+            if self.enable_simplification:
+                points = self.simplify_path(points)
+
+            if departure != start_cell:
+                points.insert(0, start_xy)
+
+            # Keep the exact requested waypoint rather than snapping it to a cell center.
+            path = self.make_path(points)
+            path.poses[0].pose.position.z = start.z
+            rospy.loginfo("A*: detour contains " + str(len(points)) + " waypoints.")
+            return ReplanSegmentResponse(True, path, "")
+
+        return ReplanSegmentResponse(False, Path(), "No safe departure or detour.")
+
+    def safe_departures(self, start_xy, start_cell):
+        # Only leave an inflated-only start cell through a safe cardinal neighbor.
+        # Never escape through a measured obstacle or a blocked static cell.
+        x, y = start_cell
+        info = self.map_msg.info
+        if not self.safe_grid[y * info.width + x] or start_cell in self.temporary_map.cells:
+            return []
+
+        radius = int(math.ceil(self.temporary_map.clearance / info.resolution))
+        nearby = [self.grid_to_world(*cell) for cell in self.temporary_map.cells
+                  if (cell[0] - x) ** 2 + (cell[1] - y) ** 2 <= radius ** 2]
+        departures = []
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            cell = (x + dx, y + dy)
+            if not self.is_safe_grid(*cell):
+                continue
+            wx, wy = self.grid_to_world(*cell)
+            if all((wx - start_xy[0]) * (start_xy[0] - ox)
+                   + (wy - start_xy[1]) * (start_xy[1] - oy) >= 0
+                   for ox, oy in nearby):
+                departures.append(cell)
+        return departures
 
     def plan_goal(self, msg):
         if self.map_msg is None:
@@ -493,6 +591,9 @@ class AStarPlanner:
         return simplified
 
     def publish_path(self, path):
+        self.path_pub.publish(self.make_path(path))
+
+    def make_path(self, path):
         msg = Path()
         msg.header.stamp = rospy.Time.now()
         msg.header.frame_id = self.map_msg.header.frame_id or "map"
@@ -508,7 +609,7 @@ class AStarPlanner:
 
             msg.poses.append(pose)
 
-        self.path_pub.publish(msg)
+        return msg
 
 
 if __name__ == "__main__":

@@ -26,7 +26,8 @@ class TemporaryObstacleMap:
                 observed.add(cell)
 
         for cell in observed:
-            self.cells[cell] = now + self.lifetime
+            # Reprocessing the same stamped observation must not extend its lifetime.
+            self.cells[cell] = max(self.cells.get(cell, 0.0), now + self.lifetime)
 
         return len(observed)
 
