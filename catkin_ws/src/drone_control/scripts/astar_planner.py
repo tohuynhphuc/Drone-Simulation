@@ -29,7 +29,7 @@ class AStarPlanner:
 
         self.obstacle_lock = threading.Lock()
         self.temporary_map = TemporaryObstacleMap(
-            rospy.get_param("~obstacle_lifetime", 5.0),
+            rospy.get_param("~obstacle_lifetime", 10.0),
             self.cruise_altitude,
             rospy.get_param("~obstacle_height_tolerance", 0.5),
             rospy.get_param("~obstacle_clearance", 0.5),
