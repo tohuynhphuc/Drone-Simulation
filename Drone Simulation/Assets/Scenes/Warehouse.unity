@@ -10011,7 +10011,7 @@ MonoBehaviour:
   rangeMax: 3
   travelRadius: 0.5
   scanRate: 10
-  predictionTime: 0.2
+  predictionTime: 0.7
   horizontalAngleStep: 5
   verticalAngleStep: 5
 --- !u!4 &1611954124 stripped
